@@ -5,19 +5,24 @@
 #include "lemlib/util.hpp"
 #include "pros/misc.hpp"
 
-void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointParams params, bool async) {
-    params.earlyExitRange = fabs(params.earlyExitRange);
-    this->requestMotionStart();
-    // were all motions cancelled?
-    if (!this->motionRunning) return;
-    // if the function is async, run it in a new task
-    if (async) {
-        pros::Task task([&]() { moveToPoint(x, y, timeout, params, false); });
-        this->endMotion();
-        pros::delay(10); // delay to give the task time to start
+void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointParams params, bool async,
+                                  bool heading_lock) {
+    if (!std::isfinite(x) || !std::isfinite(y) || timeout <= 0 || !std::isfinite(params.maxSpeed) ||
+        params.maxSpeed <= 0 || !std::isfinite(params.minSpeed) || !std::isfinite(params.earlyExitRange))
         return;
-    }
+    dispatchMotion(async, [this, x, y, timeout, params, heading_lock]() mutable {
+        params.maxSpeed = std::min(params.maxSpeed, 127.0f);
+        params.minSpeed = std::min(std::fabs(params.minSpeed), params.maxSpeed);
+        if (heading_lock || params.headingLock) {
+            const Pose start = getPose();
+            const float bearing = radToDeg(std::atan2(x - start.x, y - start.y)) + (params.forwards ? 0 : 180);
+            runStraightSegment(x, y, bearing, timeout, params, motionCompState);
+        } else runPointMotion(x, y, timeout, params);
+    });
+}
 
+void lemlib::Chassis::runPointMotion(float x, float y, int timeout, MoveToPointParams params) {
+    params.earlyExitRange = std::fabs(params.earlyExitRange);
     // reset PIDs and exit conditions
     lateralPID.reset();
     lateralLargeExit.reset();
@@ -31,7 +36,7 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
     bool close = false;
     float prevLateralOut = 0; // previous lateral power
     float prevAngularOut = 0; // previous angular power
-    const int compState = pros::competition::get_status();
+    const auto compState = motionCompState;
     std::optional<bool> prevSide = std::nullopt;
 
     // calculate target pose in standard form
@@ -40,9 +45,10 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
 
     // main loop
     while (!timer.isDone() && ((!lateralSmallExit.getExit() && !lateralLargeExit.getExit()) || !close) &&
-           this->motionRunning) {
+           this->motionRunning && pros::competition::get_status() == compState) {
         // update position
         const Pose pose = getPose(true, true);
+        if (!std::isfinite(pose.x) || !std::isfinite(pose.y) || !std::isfinite(pose.theta)) break;
 
         // update distance traveled
         distTraveled += pose.distance(lastPose);
@@ -54,7 +60,7 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
         // check if the robot is close enough to the target to start settling
         if (distTarget < 7.5 && close == false) {
             close = true;
-            params.maxSpeed = fmax(fabs(prevLateralOut), 60);
+            params.maxSpeed = std::min(params.maxSpeed, std::max(std::fabs(prevLateralOut), 60.0f));
         }
 
         // motion chaining
@@ -115,6 +121,7 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
         }
 
         // move the drivetrain
+        if (!motionRunning || pros::competition::get_status() != compState) break;
         drivetrain.leftMotors->move(leftPower);
         drivetrain.rightMotors->move(rightPower);
 
@@ -125,7 +132,4 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
     // stop the drivetrain
     drivetrain.leftMotors->move(0);
     drivetrain.rightMotors->move(0);
-    // set distTraveled to -1 to indicate that the function has finished
-    distTraveled = -1;
-    this->endMotion();
 }

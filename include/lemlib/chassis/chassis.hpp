@@ -1,5 +1,12 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
 #include "pros/rtos.hpp"
 #include "pros/imu.hpp"
 #include "lemlib/asset.hpp"
@@ -300,6 +307,8 @@ struct MoveToPoseParams {
         /** distance between the robot and target point where the movement will exit. Only has an effect if minSpeed is
          * non-zero.*/
         float earlyExitRange = 0;
+        /** Align in place, then hold the line heading. Never steers toward a changing bearing. */
+        bool headingLock = false;
 };
 
 /**
@@ -321,7 +330,28 @@ struct MoveToPointParams {
         /** distance between the robot and target point where the movement will exit. Only has an effect if minSpeed is
          * non-zero.*/
         float earlyExitRange = 0;
+        /** Align in place, then hold the line heading. Never steers toward a changing bearing. */
+        bool headingLock = false;
 };
+
+/** Field coordinates in inches; a point has no implied heading. */
+struct PathPoint {
+        float x;
+        float y;
+};
+
+/** Options for coordinate pure pursuit. Heading lock instead drives individual straight legs. */
+struct MoveToPathParams {
+        bool forwards = true;
+        float maxSpeed = 127; ///< PROS motor command ceiling, 0 to 127
+        float minSpeed = 0; ///< Nonzero allows early exit; trades accuracy for speed
+        float earlyExitRange = 0; ///< Inches
+        float lookahead = 7.5f; ///< Target distance ahead along the path in inches; must be positive
+        bool headingLock = false;
+};
+
+using MoveToPosePathParams = MoveToPathParams;
+using MoveDistanceParams = MoveToPointParams;
 
 // default drive curve
 extern ExpoDriveCurve defaultDriveCurve;
@@ -453,7 +483,7 @@ class Chassis {
          */
         void waitUntil(float dist);
         /**
-         * @brief Wait until the robot has completed the path
+         * @brief Wait for motions submitted by the time of this call to finish or be cancelled
          *
          * @b Example
          * @code {.cpp}
@@ -651,7 +681,8 @@ class Chassis {
          * chassis.moveToPose(0, 0, 0, 4000, {.lead = 0.3});
          * @endcode
          */
-        void moveToPose(float x, float y, float theta, int timeout, MoveToPoseParams params = {}, bool async = true);
+        void moveToPose(float x, float y, float theta, int timeout, MoveToPoseParams params = {}, bool async = true,
+                        bool heading_lock = false);
         /**
          * @brief Move the chassis towards a target point
          *
@@ -679,10 +710,36 @@ class Chassis {
          * chassis.moveToPoint(7.5, 7.5, 4000, {.minSpeed = 60, .earlyExitRange = 5});
          * @endcode
          */
-        void moveToPoint(float x, float y, int timeout, MoveToPointParams params = {}, bool async = true);
+        void moveToPoint(float x, float y, int timeout, MoveToPointParams params = {}, bool async = true,
+                         bool heading_lock = false);
+        /**
+         * @brief Follow a field-coordinate waypoint list using geometric pure pursuit.
+         * @param points field points (inches); the robot's start is implicit
+         * @param timeout one overall motion time budget in milliseconds
+         * @param heading_lock use straight legs with stationary corner turns, rather than pursuit
+         * @note Path data is owned by the motion, including when async is true.
+         */
+        void moveToPath(std::vector<PathPoint> points, int timeout, MoveToPathParams params = {}, bool async = true,
+                        bool heading_lock = false);
+        /**
+         * @brief Follow a smooth path whose waypoint headings constrain the path tangents.
+         * Headings use LemLib's field convention: clockwise degrees from +Y.
+         * In locked mode the chassis stops to turn rather than curving through waypoints.
+         */
+        void moveToPosePath(std::vector<Pose> poses, int timeout, MoveToPosePathParams params = {}, bool async = true,
+                            bool heading_lock = false);
+        /**
+         * @brief Translate a signed distance (inches) along a field heading (degrees).
+         * The origin is measured when this motion starts, not when it is queued.
+         * Negative distance or forwards=false selects reverse. Straight-line lock defaults on.
+         */
+        void moveDistance(float distance, float theta, int timeout, MoveDistanceParams params = {}, bool async = true,
+                          bool heading_lock = true);
         /**
          * @brief Move the chassis along a path
          *
+         * @param heading_lock convert samples to stop-and-align straight legs; each incoming leg is capped
+         * by the file speed at its start (the final zero-speed row still specifies the endpoint).
          * @param path the path asset to follow
          * @param lookahead the lookahead distance. Units in inches. Larger values will make the robot move
          * faster but will follow the path less accurately
@@ -707,7 +764,8 @@ class Chassis {
          * }
          * @endcode
          */
-        void follow(const asset& path, float lookahead, int timeout, bool forwards = true, bool async = true);
+        void follow(const asset& path, float lookahead, int timeout, bool forwards = true, bool async = true,
+                    bool heading_lock = false);
         /**
          * @brief Control the robot during the driver using the tank drive control scheme. In this control scheme one
          * joystick axis controls the left motors' forward and backwards movement of the robot, while the other joystick
@@ -910,19 +968,18 @@ class Chassis {
          */
         PID angularPID;
     protected:
-        /**
-         * @brief Indicates that this motion is queued and blocks current task until this motion reaches front of queue
-         */
-        void requestMotionStart();
-        /**
-         * @brief Dequeues this motion and permits queued task to run
-         */
-        void endMotion();
+        // Reserve one FIFO slot. The worker owns its arguments; blocking callers wait on their own slot.
+        void dispatchMotion(bool async, std::function<void()> body);
+        bool runCoordinatePursuit(const std::vector<PathPoint>& points, int timeout, MoveToPathParams params,
+                                  uint8_t compState);
+        void runPointMotion(float x, float y, int timeout, MoveToPointParams params);
+        bool runStraightSegment(float x, float y, float heading, int timeout, MoveToPointParams params,
+                                unsigned int compState, std::optional<float> finalHeading = std::nullopt,
+                                bool turnOnly = false);
 
-        bool motionRunning = false;
-        bool motionQueued = false;
-
-        float distTraveled = 0;
+        std::uint8_t motionCompState = 0; // worker-only: competition status at submission
+        std::atomic<bool> motionRunning {false};
+        std::atomic<float> distTraveled {-1.0f};
 
         ControllerSettings lateralSettings;
         ControllerSettings angularSettings;
@@ -936,6 +993,20 @@ class Chassis {
         ExitCondition angularLargeExit;
         ExitCondition angularSmallExit;
     private:
+        struct MotionJob {
+                std::function<void()> body;
+                std::uint8_t compState;
+                std::atomic<bool> started {false}, done {false};
+
+                MotionJob(std::function<void()> f, std::uint8_t state)
+                    : body(std::move(f)),
+                      compState(state) {}
+        };
+
+        void processMotions();
+        std::deque<std::shared_ptr<MotionJob>> pendingMotions;
+        std::shared_ptr<MotionJob> activeMotion;
+        bool workerRunning = false;
         pros::Mutex mutex;
 };
 } // namespace lemlib

@@ -13,8 +13,10 @@ SRCDIR=$(ROOT)/src
 INCDIR=$(ROOT)/include
 
 WARNFLAGS+=
-EXTRA_CFLAGS=
-EXTRA_CXXFLAGS=
+# Keep local build/debug paths out of distributable objects.
+# The native code and linkable symbols remain intact.
+EXTRA_CFLAGS=-g0 -ffile-prefix-map="$(CURDIR)=." -ffile-prefix-map="$(HOME)=."
+EXTRA_CXXFLAGS=$(EXTRA_CFLAGS)
 
 # Set to 1 to enable hot/cold linking
 USE_PACKAGE:=1
@@ -25,8 +27,10 @@ EXCLUDE_COLD_LIBRARIES:=
 
 # Set this to 1 to add additional rules to compile your project as a PROS library template
 IS_LIBRARY:=1
-LIBNAME:=LemLib
-VERSION:=0.5.6
+LIBNAME:=PlusLib
+VERSION:=0.1.0
+# PROS 4.2.x + ARM hard-float V5 ABI (4.2.1 is the source baseline).
+CREATE_TEMPLATE_FLAGS += --kernels ">=4.2.1,<4.3.0"
 
 # EXCLUDE_SRC_FROM_LIB= $(SRCDIR)/unpublishedfile.c
 # this line excludes opcontrol.c and similar files
@@ -36,7 +40,7 @@ EXCLUDE_SRC_FROM_LIB+=$(foreach file, $(SRCDIR)/main,$(foreach cext,$(CEXTS),$(f
 # whatever files you want here. This line is configured to add all header files
 # that are in the the include directory get exported
 
-TEMPLATE_FILES=$(INCDIR)/lemlib/*.hpp $(INCDIR)/lemlib/logger/*.hpp $(INCDIR)/lemlib/chassis/*.hpp $(INCDIR)/fmt/*.h $(INCDIR)/fmt/LICENSE $(FWDIR)/hot-cold-asset.mk $(ROOT)/static/example.txt $(INCDIR)/lemlib/LICENSE $(INCDIR)/lemlib/README.md $(INCDIR)/lemlib/VERSION
+TEMPLATE_FILES=$(shell find include/lemlib include/pluslib -type f -name '*.hpp') $(INCDIR)/pluslib/LICENSE $(INCDIR)/fmt/*.h $(INCDIR)/fmt/LICENSE
 
 .DEFAULT_GOAL=quick
 

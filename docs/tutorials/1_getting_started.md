@@ -15,7 +15,7 @@ After the extension has been downloaded, you should see a notification as seen i
 
 ![pros-toolchain](../assets/1_getting_started/download-pros-toolchain.png)
 
-After the toolchain has been installed, you can create a new PROS project. Select the PROS logo in the sidebar, click `Create Project`, select an empty folder for the project, give it a suitable name, e.g `1010N-Spin-Up`, select `v5`, and for kernel version select `4.2.0`. A notification in the bottom right will pop up notifying you that the project is being created. VSCode will open a new window as soon as it is ready. There will be a popup asking whether to "trust" the folder, click `yes`. You have now installed PROS and created your first project!
+After the toolchain has been installed, you can create a new PROS project. Select the PROS logo in the sidebar, click `Create Project`, select an empty folder for the project, give it a suitable name, e.g `1010N-Spin-Up`, select `v5`, and for kernel version select `4.2.1`. A notification in the bottom right will pop up notifying you that the project is being created. VSCode will open a new window as soon as it is ready. There will be a popup asking whether to "trust" the folder, click `yes`. You have now installed PROS and created your first project!
 
 ## Installation - clangd
 
@@ -23,27 +23,6 @@ After the toolchain has been installed, you can create a new PROS project. Selec
 
 To install clangd, repeat the steps to install the PROS extension, but search up `clangd` instead of `PROS`. After it has been installed, open the `main.cpp` file in your project. A notification from clangd will appear in the bottom right stating that it needs to install. Click `install` and wait for it to finish installing. If the notification does not appear, ensure you have clangd installed and reopen `main.cpp`. You have now installed clangd!
 
-## LemLib Installation
+## PlusLib installation
 
-To install LemLib, first need to open the PROS integrated terminal. This can be done by clicking on the PROS icon on the left of the screen and clicking `integrated terminal`
-
-Then, copy/paste the following commands into your command line. This will tell PROS where it can find LemLib, and to apply the latest version of LemLib to your project:
-```
-pros c add-depot LemLib https://raw.githubusercontent.com/LemLib/LemLib/depot/stable.json # adds LemLib's stable depot
-pros c apply LemLib # applies latest stable version of LemLib
-```
-
-finally, put this at the top of your main.cpp file
-```c++
-#include "lemlib/api.hpp" // IWYU pragma: keep
-```
-
-```{note}
-The `// IWYU pragma: keep` comment is there to prevent unhelpful unused include warnings. You can remove it if you wish
-```
-
-```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
-```
-
-You've now installed LemLib, and you're ready to configure your robot!
+Open the PROS integrated terminal inside your project and follow the [PlusLib installation guide](https://github.com/Offbrand-Window/PlusLib#install-the-compiled-pros-template). Include `"pluslib/api.hpp"` for the PlusLib name or keep `"lemlib/api.hpp"` for existing code. The remaining upstream tutorials describe configuring and tuning the same chassis.

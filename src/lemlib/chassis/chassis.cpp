@@ -105,51 +105,6 @@ lemlib::Pose lemlib::Chassis::getPose(bool radians, bool standardPos) {
     return pose;
 }
 
-void lemlib::Chassis::waitUntil(float dist) {
-    // do while to give the thread time to start
-    do pros::delay(10);
-    while (distTraveled <= dist && distTraveled != -1);
-}
-
-void lemlib::Chassis::waitUntilDone() {
-    do pros::delay(10);
-    while (distTraveled != -1);
-}
-
-void lemlib::Chassis::requestMotionStart() {
-    if (this->isInMotion()) this->motionQueued = true; // indicate a motion is queued
-    else this->motionRunning = true; // indicate a motion is running
-
-    // wait until this motion is at front of "queue"
-    this->mutex.take(TIMEOUT_MAX);
-
-    // this->motionRunning should be true
-    // and this->motionQueued should be false
-    // indicating this motion is running
-}
-
-void lemlib::Chassis::endMotion() {
-    // move the "queue" forward 1
-    this->motionRunning = this->motionQueued;
-    this->motionQueued = false;
-
-    // permit queued motion to run
-    this->mutex.give();
-}
-
-void lemlib::Chassis::cancelMotion() {
-    this->motionRunning = false;
-    pros::delay(10); // give time for motion to stop
-}
-
-void lemlib::Chassis::cancelAllMotions() {
-    this->motionRunning = false;
-    this->motionQueued = false;
-    pros::delay(10); // give time for motion to stop
-}
-
-bool lemlib::Chassis::isInMotion() const { return this->motionRunning; }
-
 void lemlib::Chassis::resetLocalPosition() {
     float theta = this->getPose().theta;
     lemlib::setPose(lemlib::Pose(0, 0, theta), false);

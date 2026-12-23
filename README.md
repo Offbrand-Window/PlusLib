@@ -1,72 +1,80 @@
-<img src="docs/assets/LemLib_Banner_V3.png">
-<p align="center">
-    <img src="https://img.shields.io/github/contributors/LemLib/LemLib?style=for-the-badge">
-    <img src="https://img.shields.io/github/stars/LemLib/LemLib?style=for-the-badge">
-    <img src="https://img.shields.io/github/downloads/LemLib/LemLib/total?style=for-the-badge">
-    <img src="https://img.shields.io/github/actions/workflow/status/LemLib/LemLib/pros-build.yml?style=for-the-badge">
-    <img src="https://img.shields.io/badge/version-v0.5.2-blue?style=for-the-badge">
-</p>
-<hr>
-Welcome to LemLib! This open-source PROS template aims to introduce common algorithms like Pure Pursuit and Odometry for new and experienced teams alike.
+# PlusLib
 
-The creation of this template was inspired by [EZ-Template](https://github.com/EZ-Robotics/EZ-Template) and [OkapiLib](https://github.com/OkapiLib/OkapiLib). We aim to develop a library that strikes a balance between ease-of-use, akin to that of EZ-Template, and comprehensive functionality, similar to that of OkapiLib.
+A VEX V5 differential-drive motion library for PROS, based on **LemLib v0.5.6**. PlusLib keeps the LemLib chassis, odometry, PID settings and existing autonomous calls. It adds coordinate-list pure pursuit, heading-aware pose paths, straight/locked translations and signed distance moves in inches.
 
-> Want a place to chat with the devs and other users? Join our [Discord server](https://discord.gg/pCHr7XZUTj).
+## Install the compiled PROS template
 
-## License
-This project is licensed under the MIT license. Check [LICENSE](https://github.com/LemLib/LemLib/blob/master/LICENSE) for more details.
+1. Start with a V5 PROS 4.2.1 project (the tested baseline). If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c remove LemLib` in the backed-up project before applying PlusLib.
+2. Download [**PlusLib@0.1.0.zip**](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.1.0/PlusLib%400.1.0.zip) (the compiled template, *not* GitHub's source-code zip).
+3. In the PROS integrated terminal in your robot project:
 
-## Features
-- Generic PID class
-- Odometry
-- Odom turn to face point
-- [Boomerang controller](https://www.desmos.com/calculator/sptjw5szex)
-- Pure Pursuit
-- Motion Chaining
-- Driver Control
+   ```sh
+   pros c fetch "/path/to/PlusLib@0.1.0.zip"
+   pros c apply PlusLib@0.1.0
+   pros make
+   ```
 
-## Example Project
-You can find a fully annotated example project [here](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp).
+4. Include `"pluslib/api.hpp"` and use `pluslib::Chassis`. Existing `"lemlib/api.hpp"` / `lemlib::Chassis` code remains valid. The two names refer to the same implementation. Rebuild *all* code that uses the headers when changing versions.
 
-## Tutorials
-The [tutorials](https://lemlib.readthedocs.io/en/v0.5.0/tutorials/1_getting_started.html) provide a detailed walkthrough through all the features of LemLib. It covers everything from installation to Path Following:
+### Optional: install from the versioned depot
 
-## FAQ
-_**1. Help! Why is my controller vibrating?**_
-If your controller vibrated more than once, your inertial sensor calibration failed.
-Check if its connected to the right port and try again.
+Instead of manually downloading/fetching the zip, users of the public release can register the depot once, then apply the template in their V5 project. The same migration warning above applies.
 
-_**2. What drivetrains are supported?**_
-Only tank/differential.
-This is not going to change until other drivetrains are competitive.
+```sh
+pros c add-depot PlusLib https://raw.githubusercontent.com/Offbrand-Window/PlusLib/main/depot/stable.json
+pros c apply PlusLib@0.1.0
+```
 
-_**3. Do I need tracking wheels?**_
-No, but it is recommended.
-You should absolutely have a horizontal tracking wheel if you don't have traction wheels, and you have to spend extra effort tuning your movements to prevent any wheel slip.
+## Example
 
-_**4. Do I need an inertial sensor?**_
-No, but it is highly recommended.
-The one exception to this would be if you have 2 parallel tracking wheels which are tuned well and are perfectly square. LemLib will work without it, but the accuracy will be compromised. 
+After configuring wheel/IMU ports, tracking geometry and PID gains for **your** robot, and calibrating the chassis, an autonomous routine might call:
 
-_**5. Do I need an SD card?**_
-As of v0.5.0, no SD card is necessary.
+```cpp
+#include "pluslib/api.hpp"
 
-_**6. What are the units?**_
-The units are inches and degrees.
-In a future release, Qunits will be used so you can use whatever units you like.
+void example(pluslib::Chassis& chassis) {
+    chassis.setPose(0, 0, 0);
+    chassis.moveToPath({{0, 12}, {8, 24}, {24, 36}}, 3500,
+                      {.forwards = true, .maxSpeed = 80}, false);
+    chassis.moveToPosePath({{24, 48, 0}, {36, 60, 90}}, 4000,
+                          {.maxSpeed = 70}, false);
+    chassis.moveToPoint(60, 60, 2000, {.maxSpeed = 65}, false, true);
+    chassis.moveDistance(-12, 90, 1800, {.maxSpeed = 55}, false, true);
+}
+```
 
-_**7. Is LemLib V5RC legal?**_
-Yes.
-Per the RECF student-centred policy, in the context of third-party libraries.
-> Students should be able to understand and explain the code used on their robots
+Coordinates and signed distances are in **inches**; bearings are **degrees clockwise from +Y** (90° is +X). `timeout` is milliseconds per motion, not per waypoint. Speed limits follow LemLib's 0–127 motor-command scale; `false` in the async slot waits before the next call. Heading lock cannot make a tank chassis strafe: set up the correct bearing or allow the robot to align before it drives. Turns, wheel slip and sensor noise make perfect straightness impossible on hardware. Start with moderate speed, tune on your own field, and leave enough stopping distance.
 
-In other words, you need to know how LemLib works. You don't need to know the details like all the math, just more or less how the algorithm works. If you want to learn more about LemLib, you can look through the documentation and ask questions on our Discord server.
+### Motion behavior
 
-## Documentation
-Check out the [Documentation](https://lemlib.readthedocs.io/en/v0.5.0/index.html).
+| API | Unlocked | Heading lock |
+| --- | --- | --- |
+| `moveToPoint` | Original LemLib point approach | Align to the line from the current pose to the target, then drive on that bearing. |
+| `moveToPose` | Original LemLib boomerang approach | Align to the travel line, drive it, then turn in place to the requested final heading. |
+| `moveToPath` | Ordered polyline with curvature-based pursuit. Larger lookahead smooths corners; reduce it if the robot cuts too far inside. | Straight legs with a stationary turn between different bearings. |
+| `moveToPosePath` | Smooth cubic Hermite reference through pose waypoints, with waypoint headings as tangents. Lookahead is not a guarantee of hitting intermediate headings exactly. Equal positions with different headings request a pivot. | Drive straight to each pose and turn in place to its requested heading. |
+| `moveDistance` | Compute a target from the starting pose and supplied heading; use normal point steering. | Default: align to the supplied field heading, then track signed travel. Negative distance **or** `.forwards = false` selects reverse; they do not cancel each other. |
 
-## Contributing
-Want to contribute? Please read [CONTRIBUTING.md](https://github.com/LemLib/LemLib/blob/master/.github/CONTRIBUTING.md) and join our [Discord server](https://discord.gg/pCHr7XZUTj).
+The legacy asset form `follow(path, lookahead, timeout, forwards, async, heading_lock)` also supports the trailing lock flag. In locked mode it stops/turns at each sample; use sparse intentional waypoints, not a densely sampled path, for quick straight legs.
 
-## Code of Conduct
-See the [Code of Conduct](https://github.com/LemLib/LemLib/blob/master/.github/CODE_OF_CONDUCT.md) on how to behave like an adult.
+For point/pose/path commands the default is unlocked. Set `.headingLock = true` **or** pass the trailing `true` after `async`. For `moveDistance`, explicitly pass trailing `false` and leave `.headingLock` false to opt out. In a locked segment, unequal wheel effort corrects **heading**, not cross-track displacement. A sideways shove may leave the target unreachable until timeout.
+
+The start position is captured when the queued motion begins. Paths own their input, including an inline waypoint list passed to an async call. The chassis, drivetrain, and hardware objects must still outlive every accepted async motion. Path options include `forwards`, `maxSpeed`, `minSpeed`, `earlyExitRange` (inches), and `lookahead` (inches, default 7.5). Zero `minSpeed` favors settling; a nonzero minimum with an early-exit range trades endpoint precision for chaining. Set real timeouts and tune both angular and lateral controllers first. See [host tests and field-validation procedure](tests/host/README.md).
+
+## Build the library from source
+
+In a PROS integrated terminal at the root of this repository with the ARM V5 toolchain on PATH:
+
+```sh
+pros make template
+```
+
+This builds the native ARM archive and packages it with its public headers and licenses. Do not copy this repository's firmware directory over a robot project; install the template instead. For project setup/odometry/tuning see the [upstream 0.5.6 docs](https://lemlib.readthedocs.io/en/v0.5.6/) and the [PROS Conductor guide](https://pros.cs.purdue.edu/v5/cli/conductor.html).
+
+## Developer tests
+
+From the repository root, run `SANITIZE=1 python3 tests/host/run.py` for simulated motion tests and `SANITIZE=1 python3 tests/scheduler/run.py` for concurrent scheduler stress. The [consumer build check](tests/install-smoke/README.md) verifies the downloadable template in a clean V5 project. These are not a substitute for field measurements on your drivetrain.
+
+## Attribution
+
+An independent fork of [Liam Teale and the LemLib contributors' work](https://github.com/LemLib/LemLib/tree/v0.5.6), upstream revision `3388145e0d90ee3c7c17d7267a30ef64367df4cb`. See [LICENSE](LICENSE) (MIT) and the vendored [fmt notice](include/fmt/LICENSE). Not an official LemLib or PROS release.

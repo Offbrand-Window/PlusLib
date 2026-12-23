@@ -1,0 +1,30 @@
+// Install/link fixture for a clean V5 project. It never initializes motors.
+// The volatile pointer keeps calls visible to the linker; it remains null.
+#include "main.h"
+#include "pluslib/api.hpp"
+#include "lemlib/api.hpp"
+#include <type_traits>
+
+ASSET(example_txt);
+static_assert(std::is_same_v<lemlib::Chassis, pluslib::Chassis>);
+static pluslib::Chassis* volatile chassisUnderTest = nullptr;
+void initialize() {}
+void disabled() {}
+void competition_initialize() {}
+void opcontrol() {}
+void autonomous() {
+    auto* ptr = chassisUnderTest;
+    if (ptr == nullptr) return;
+    auto& c = *ptr;
+    c.moveToPoint(0, 12, 1000);
+    c.moveToPose(4, 24, 15, 1200, {}, false);
+    c.moveToPoint(4, 36, 1500, {.maxSpeed = 60, .headingLock = true}, false);
+    c.moveToPose(4, 48, 0, 1600, {}, false, true);
+    c.moveToPath({{4, 54}, {10, 64}}, 2000, {.maxSpeed = 75, .lookahead = 6}, false);
+    c.moveToPosePath({{12, 72, 0}, {24, 84, 90}}, 3000, {}, false);
+    c.moveDistance(12, 90, 1200, {}, false, true);
+    c.moveDistance(-4, 90, 1000, {}, true, false);
+    c.follow(example_txt, 6, 3000, true, false);
+    c.follow(example_txt, 6, 3000, true, false, true);
+    c.waitUntilDone();
+}

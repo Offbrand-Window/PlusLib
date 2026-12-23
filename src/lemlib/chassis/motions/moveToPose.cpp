@@ -5,157 +5,167 @@
 #include "lemlib/util.hpp"
 #include "pros/misc.hpp"
 
-void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, MoveToPoseParams params, bool async) {
-    // take the mutex
-    this->requestMotionStart();
-    // were all motions cancelled?
-    if (!this->motionRunning) return;
-    // if the function is async, run it in a new task
-    if (async) {
-        pros::Task task([&]() { moveToPose(x, y, theta, timeout, params, false); });
-        this->endMotion();
-        pros::delay(10); // delay to give the task time to start
+void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, MoveToPoseParams params, bool async,
+                                 bool heading_lock) {
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(theta) || timeout <= 0 ||
+        !std::isfinite(params.maxSpeed) || params.maxSpeed <= 0 || !std::isfinite(params.minSpeed) ||
+        !std::isfinite(params.earlyExitRange) || !std::isfinite(params.lead) ||
+        !std::isfinite(params.horizontalDrift) || params.horizontalDrift < 0)
         return;
-    }
-
-    // reset PIDs and exit conditions
-    lateralPID.reset();
-    lateralLargeExit.reset();
-    lateralSmallExit.reset();
-    angularPID.reset();
-    angularLargeExit.reset();
-    angularSmallExit.reset();
-
-    // calculate target pose in standard form
-    Pose target(x, y, M_PI_2 - degToRad(theta));
-    if (!params.forwards) target.theta = fmod(target.theta + M_PI, 2 * M_PI); // backwards movement
-
-    // use global horizontalDrift is horizontalDrift is 0
-    if (params.horizontalDrift == 0) params.horizontalDrift = drivetrain.horizontalDrift;
-
-    // initialize vars used between iterations
-    Pose lastPose = getPose();
-    distTraveled = 0;
-    Timer timer(timeout);
-    bool close = false;
-    bool lateralSettled = false;
-    bool prevSameSide = false;
-    float prevLateralOut = 0; // previous lateral power
-    float prevAngularOut = 0; // previous angular power
-    const int compState = pros::competition::get_status();
-
-    // main loop
-    while (!timer.isDone() &&
-           ((!lateralSettled || (!angularLargeExit.getExit() && !angularSmallExit.getExit())) || !close) &&
-           this->motionRunning) {
-        // update position
-        const Pose pose = getPose(true, true);
-
-        // update distance traveled
-        distTraveled += pose.distance(lastPose);
-        lastPose = pose;
-
-        // calculate distance to the target point
-        const float distTarget = pose.distance(target);
-
-        // check if the robot is close enough to the target to start settling
-        if (distTarget < 7.5 && close == false) {
-            close = true;
-            params.maxSpeed = fmax(fabs(prevLateralOut), 60);
+    dispatchMotion(async, [this, x, y, theta, timeout, params, heading_lock]() mutable {
+        params.maxSpeed = std::min(params.maxSpeed, 127.0f);
+        params.minSpeed = std::min(std::fabs(params.minSpeed), params.maxSpeed);
+        if (heading_lock || params.headingLock) {
+            const Pose start = getPose();
+            const float bearing = radToDeg(std::atan2(x - start.x, y - start.y)) + (params.forwards ? 0 : 180);
+            MoveToPointParams line {};
+            line.forwards = params.forwards;
+            line.maxSpeed = params.maxSpeed;
+            line.minSpeed = params.minSpeed;
+            line.earlyExitRange = params.earlyExitRange;
+            runStraightSegment(x, y, bearing, timeout, line, motionCompState, theta);
+            return;
         }
 
-        // check if the lateral controller has settled
-        if (lateralLargeExit.getExit() && lateralSmallExit.getExit()) lateralSettled = true;
+        // reset PIDs and exit conditions
+        lateralPID.reset();
+        lateralLargeExit.reset();
+        lateralSmallExit.reset();
+        angularPID.reset();
+        angularLargeExit.reset();
+        angularSmallExit.reset();
 
-        // calculate the carrot point
-        Pose carrot = target - Pose(cos(target.theta), sin(target.theta)) * params.lead * distTarget;
-        if (close) carrot = target; // settling behavior
+        // calculate target pose in standard form
+        Pose target(x, y, M_PI_2 - degToRad(theta));
+        if (!params.forwards) target.theta = fmod(target.theta + M_PI, 2 * M_PI); // backwards movement
 
-        // calculate if the robot is on the same side as the carrot point
-        const bool robotSide =
-            (pose.y - target.y) * -sin(target.theta) <= (pose.x - target.x) * cos(target.theta) + params.earlyExitRange;
-        const bool carrotSide = (carrot.y - target.y) * -sin(target.theta) <=
-                                (carrot.x - target.x) * cos(target.theta) + params.earlyExitRange;
-        const bool sameSide = robotSide == carrotSide;
-        // exit if close
-        if (!sameSide && prevSameSide && close && params.minSpeed != 0) break;
-        prevSameSide = sameSide;
+        // use global horizontalDrift is horizontalDrift is 0
+        if (params.horizontalDrift == 0) params.horizontalDrift = drivetrain.horizontalDrift;
 
-        // calculate error
-        const float adjustedRobotTheta = params.forwards ? pose.theta : pose.theta + M_PI;
-        const float angularError =
-            close ? angleError(adjustedRobotTheta, target.theta) : angleError(adjustedRobotTheta, pose.angle(carrot));
-        float lateralError = pose.distance(carrot);
-        // only use cos when settling
-        // otherwise just multiply by the sign of cos
-        // maxSlipSpeed takes care of lateralOut
-        if (close) lateralError *= cos(angleError(pose.theta, pose.angle(carrot)));
-        else lateralError *= sgn(cos(angleError(pose.theta, pose.angle(carrot))));
+        // initialize vars used between iterations
+        Pose lastPose = getPose();
+        distTraveled = 0;
+        Timer timer(timeout);
+        bool close = false;
+        bool lateralSettled = false;
+        bool prevSameSide = false;
+        float prevLateralOut = 0; // previous lateral power
+        float prevAngularOut = 0; // previous angular power
+        const auto compState = motionCompState;
 
-        // update exit conditions
-        lateralSmallExit.update(lateralError);
-        lateralLargeExit.update(lateralError);
-        angularSmallExit.update(radToDeg(angularError));
-        angularLargeExit.update(radToDeg(angularError));
+        // main loop
+        while (!timer.isDone() &&
+               ((!lateralSettled || (!angularLargeExit.getExit() && !angularSmallExit.getExit())) || !close) &&
+               this->motionRunning && pros::competition::get_status() == compState) {
+            // update position
+            const Pose pose = getPose(true, true);
+            if (!std::isfinite(pose.x) || !std::isfinite(pose.y) || !std::isfinite(pose.theta)) break;
 
-        // get output from PIDs
-        float lateralOut = lateralPID.update(lateralError);
-        float angularOut = angularPID.update(radToDeg(angularError));
+            // update distance traveled
+            distTraveled += pose.distance(lastPose);
+            lastPose = pose;
 
-        // apply restrictions on angular speed
-        angularOut = std::clamp(angularOut, -params.maxSpeed, params.maxSpeed);
+            // calculate distance to the target point
+            const float distTarget = pose.distance(target);
 
-        // apply restrictions on lateral speed
-        lateralOut = std::clamp(lateralOut, -params.maxSpeed, params.maxSpeed);
+            // check if the robot is close enough to the target to start settling
+            if (distTarget < 7.5 && close == false) {
+                close = true;
+                params.maxSpeed = std::min(params.maxSpeed, std::max(std::fabs(prevLateralOut), 60.0f));
+            }
 
-        // constrain lateral output by max accel
-        if (!close) lateralOut = slew(lateralOut, prevLateralOut, lateralSettings.slew);
+            // check if the lateral controller has settled
+            if (lateralLargeExit.getExit() && lateralSmallExit.getExit()) lateralSettled = true;
 
-        // constrain lateral output by the max speed it can travel at without
-        // slipping
-        const float radius = 1 / fabs(getCurvature(pose, carrot));
-        const float maxSlipSpeed(sqrt(params.horizontalDrift * radius * 9.8));
-        lateralOut = std::clamp(lateralOut, -maxSlipSpeed, maxSlipSpeed);
-        // prioritize angular movement over lateral movement
-        const float overturn = fabs(angularOut) + fabs(lateralOut) - params.maxSpeed;
-        if (overturn > 0) lateralOut -= lateralOut > 0 ? overturn : -overturn;
+            // calculate the carrot point
+            Pose carrot = target - Pose(cos(target.theta), sin(target.theta)) * params.lead * distTarget;
+            if (close) carrot = target; // settling behavior
 
-        // prevent moving in the wrong direction
-        if (params.forwards && !close) lateralOut = std::fmax(lateralOut, 0);
-        else if (!params.forwards && !close) lateralOut = std::fmin(lateralOut, 0);
+            // calculate if the robot is on the same side as the carrot point
+            const bool robotSide = (pose.y - target.y) * -sin(target.theta) <=
+                                   (pose.x - target.x) * cos(target.theta) + params.earlyExitRange;
+            const bool carrotSide = (carrot.y - target.y) * -sin(target.theta) <=
+                                    (carrot.x - target.x) * cos(target.theta) + params.earlyExitRange;
+            const bool sameSide = robotSide == carrotSide;
+            // exit if close
+            if (!sameSide && prevSameSide && close && params.minSpeed != 0) break;
+            prevSameSide = sameSide;
 
-        // constrain lateral output by the minimum speed
-        if (params.forwards && lateralOut < fabs(params.minSpeed) && lateralOut > 0) lateralOut = fabs(params.minSpeed);
-        if (!params.forwards && -lateralOut < fabs(params.minSpeed) && lateralOut < 0)
-            lateralOut = -fabs(params.minSpeed);
+            // calculate error
+            const float adjustedRobotTheta = params.forwards ? pose.theta : pose.theta + M_PI;
+            const float angularError = close ? angleError(adjustedRobotTheta, target.theta)
+                                             : angleError(adjustedRobotTheta, pose.angle(carrot));
+            float lateralError = pose.distance(carrot);
+            // only use cos when settling
+            // otherwise just multiply by the sign of cos
+            // maxSlipSpeed takes care of lateralOut
+            if (close) lateralError *= cos(angleError(pose.theta, pose.angle(carrot)));
+            else lateralError *= sgn(cos(angleError(pose.theta, pose.angle(carrot))));
 
-        // update previous output
-        prevAngularOut = angularOut;
-        prevLateralOut = lateralOut;
+            // update exit conditions
+            lateralSmallExit.update(lateralError);
+            lateralLargeExit.update(lateralError);
+            angularSmallExit.update(radToDeg(angularError));
+            angularLargeExit.update(radToDeg(angularError));
 
-        infoSink()->debug("lateralOut: {} angularOut: {}", lateralOut, angularOut);
+            // get output from PIDs
+            float lateralOut = lateralPID.update(lateralError);
+            float angularOut = angularPID.update(radToDeg(angularError));
 
-        // ratio the speeds to respect the max speed
-        float leftPower = lateralOut + angularOut;
-        float rightPower = lateralOut - angularOut;
-        const float ratio = std::max(std::fabs(leftPower), std::fabs(rightPower)) / params.maxSpeed;
-        if (ratio > 1) {
-            leftPower /= ratio;
-            rightPower /= ratio;
+            // apply restrictions on angular speed
+            angularOut = std::clamp(angularOut, -params.maxSpeed, params.maxSpeed);
+
+            // apply restrictions on lateral speed
+            lateralOut = std::clamp(lateralOut, -params.maxSpeed, params.maxSpeed);
+
+            // constrain lateral output by max accel
+            if (!close) lateralOut = slew(lateralOut, prevLateralOut, lateralSettings.slew);
+
+            // constrain lateral output by the max speed it can travel at without
+            // slipping
+            const float radius = 1 / fabs(getCurvature(pose, carrot));
+            const float maxSlipSpeed(sqrt(params.horizontalDrift * radius * 9.8));
+            lateralOut = std::clamp(lateralOut, -maxSlipSpeed, maxSlipSpeed);
+            // prioritize angular movement over lateral movement
+            const float overturn = fabs(angularOut) + fabs(lateralOut) - params.maxSpeed;
+            if (overturn > 0) lateralOut -= lateralOut > 0 ? overturn : -overturn;
+
+            // prevent moving in the wrong direction
+            if (params.forwards && !close) lateralOut = std::fmax(lateralOut, 0);
+            else if (!params.forwards && !close) lateralOut = std::fmin(lateralOut, 0);
+
+            // constrain lateral output by the minimum speed
+            if (params.forwards && lateralOut < fabs(params.minSpeed) && lateralOut > 0)
+                lateralOut = fabs(params.minSpeed);
+            if (!params.forwards && -lateralOut < fabs(params.minSpeed) && lateralOut < 0)
+                lateralOut = -fabs(params.minSpeed);
+
+            // update previous output
+            prevAngularOut = angularOut;
+            prevLateralOut = lateralOut;
+
+            infoSink()->debug("lateralOut: {} angularOut: {}", lateralOut, angularOut);
+
+            // ratio the speeds to respect the max speed
+            float leftPower = lateralOut + angularOut;
+            float rightPower = lateralOut - angularOut;
+            const float ratio = std::max(std::fabs(leftPower), std::fabs(rightPower)) / params.maxSpeed;
+            if (ratio > 1) {
+                leftPower /= ratio;
+                rightPower /= ratio;
+            }
+
+            // move the drivetrain
+            if (!motionRunning || pros::competition::get_status() != compState) break;
+            drivetrain.leftMotors->move(leftPower);
+            drivetrain.rightMotors->move(rightPower);
+
+            // delay to save resources
+            pros::delay(10);
         }
 
-        // move the drivetrain
-        drivetrain.leftMotors->move(leftPower);
-        drivetrain.rightMotors->move(rightPower);
-
-        // delay to save resources
-        pros::delay(10);
-    }
-
-    // stop the drivetrain
-    drivetrain.leftMotors->move(0);
-    drivetrain.rightMotors->move(0);
-    // set distTraveled to -1 to indicate that the function has finished
-    distTraveled = -1;
-    this->endMotion();
+        // stop the drivetrain
+        drivetrain.leftMotors->move(0);
+        drivetrain.rightMotors->move(0);
+    });
 }

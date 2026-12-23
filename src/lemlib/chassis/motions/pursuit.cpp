@@ -4,6 +4,10 @@
 // https://www.chiefdelphi.com/uploads/default/original/3X/b/e/be0e06de00e07db66f97686505c3f4dde2e332dc.pdf
 
 #include <cmath>
+#include <cerrno>
+#include <cctype>
+#include <cstdlib>
+#include <limits>
 #include <vector>
 #include <string>
 #include "pros/misc.hpp"
@@ -11,82 +15,40 @@
 #include "lemlib/chassis/chassis.hpp"
 #include "lemlib/util.hpp"
 
-/**
- * @brief function that returns elements in a file line, separated by a delimeter
- *
- * @param input the raw string
- * @param delimeter string separating the elements in the line
- * @return std::vector<std::string> array of elements read from the file
- */
-std::vector<std::string> readElement(const std::string& input, const std::string& delimiter) {
-    std::string token;
-    std::string s = input;
-    std::vector<std::string> output;
-    size_t pos = 0;
-
-    // main loop
-    while ((pos = s.find(delimiter)) != std::string::npos) { // while there are still delimiters in the string
-        token = s.substr(0, pos); // processed substring
-        output.push_back(token);
-        s.erase(0, pos + delimiter.length()); // remove the read substring
-    }
-
-    output.push_back(s); // add the last element to the returned string
-
-    return output;
+namespace {
+// PROS builds do not rely on C++ exceptions. Parse the whole asset before
+// moving: a malformed later row must not execute a valid prefix.
+bool parseCell(const std::string& row, std::size_t& at, float& value) {
+    const char* begin = row.c_str() + at;
+    char* end = nullptr;
+    errno = 0;
+    value = std::strtof(begin, &end);
+    if (end == begin || errno == ERANGE || !std::isfinite(value)) return false;
+    at = static_cast<std::size_t>(end - row.c_str());
+    while (at < row.size() && std::isspace(static_cast<unsigned char>(row[at]))) ++at;
+    return true;
 }
 
-/**
- * @brief Convert a string to hex
- *
- * @param input the string to convert
- * @return std::string hexadecimal output
- */
-std::string stringToHex(const std::string& input) {
-    static const char hex_digits[] = "0123456789ABCDEF";
-
-    std::string output;
-    output.reserve(input.length() * 2);
-    for (unsigned char c : input) {
-        output.push_back(hex_digits[c >> 4]);
-        output.push_back(hex_digits[c & 15]);
-    }
-    return output;
-}
-
-/**
- * @brief Get a path from the sd card
- *
- * @param filePath The file to read from
- * @return std::vector<lemlib::Pose> vector of points on the path
- */
 std::vector<lemlib::Pose> getData(const asset& path) {
-    std::vector<lemlib::Pose> robotPath;
-
-    // format data from the asset
-    const std::string data(reinterpret_cast<char*>(path.buf), path.size);
-    const std::vector<std::string> dataLines = readElement(data, "\n");
-
-    // read the points until 'endData' is read
-    for (std::string line : dataLines) {
-        lemlib::infoSink()->debug("read raw line {}", stringToHex(line));
-        if (line == "endData" || line == "endData\r") break;
-        const std::vector<std::string> pointInput = readElement(line, ", "); // parse line
-        // check if the line was read correctly
-        if (pointInput.size() != 3) {
-            lemlib::infoSink()->error("Failed to read path file! Are you using the right format? Raw line: {}",
-                                      stringToHex(line));
-            break;
-        }
-        lemlib::Pose pathPoint(0, 0);
-        pathPoint.x = std::stof(pointInput.at(0)); // x position
-        pathPoint.y = std::stof(pointInput.at(1)); // y position
-        pathPoint.theta = std::stof(pointInput.at(2)); // velocity
-        robotPath.push_back(pathPoint); // save data
-        lemlib::infoSink()->debug("read point {}", pathPoint);
+    const std::string data(reinterpret_cast<const char*>(path.buf), path.size);
+    std::vector<lemlib::Pose> result;
+    for (std::size_t start = 0; start < data.size();) {
+        const auto end = data.find('\n', start);
+        std::string row = data.substr(start, end == std::string::npos ? data.size() - start : end - start);
+        if (!row.empty() && row.back() == '\r') row.pop_back();
+        if (row == "endData") return result; // export metadata can follow
+        std::size_t at = 0;
+        lemlib::Pose sample(0, 0, 0);
+        if (!parseCell(row, at, sample.x) || at >= row.size() || row[at++] != ',' || !parseCell(row, at, sample.y) ||
+            at >= row.size() || row[at++] != ',' || !parseCell(row, at, sample.theta) || at != row.size())
+            return {};
+        result.push_back(sample);
+        if (end == std::string::npos) break;
+        start = end + 1;
     }
-
-    return robotPath;
+    // Hand-authored files may omit endData if a zero-speed endpoint is present.
+    if (result.empty() || result.back().theta != 0) return {};
+    return result;
 }
 
 /**
@@ -96,9 +58,9 @@ std::vector<lemlib::Pose> getData(const asset& path) {
  * @param path the path to follow
  * @return int index to the closest point
  */
-int findClosest(lemlib::Pose pose, std::vector<lemlib::Pose> path) {
-    int closestPoint;
-    float closestDist = infinity();
+int findClosest(lemlib::Pose pose, const std::vector<lemlib::Pose>& path) {
+    int closestPoint = 0;
+    float closestDist = std::numeric_limits<float>::infinity();
 
     // loop through all path points
     for (int i = 0; i < path.size(); i++) {
@@ -132,7 +94,7 @@ float circleIntersect(lemlib::Pose p1, lemlib::Pose p2, lemlib::Pose pose, float
     float discriminant = b * b - 4 * a * c;
 
     // if a possible intersection was found
-    if (discriminant >= 0) {
+    if (a > 0 && discriminant >= 0) {
         discriminant = sqrt(discriminant);
         float t1 = (-b - discriminant) / (2 * a);
         float t2 = (-b + discriminant) / (2 * a);
@@ -155,8 +117,8 @@ float circleIntersect(lemlib::Pose p1, lemlib::Pose p2, lemlib::Pose pose, float
  * @param closest - the index of the point closest to the robot
  * @param lookaheadDist - the lookahead distance of the algorithm
  */
-lemlib::Pose lookaheadPoint(lemlib::Pose lastLookahead, lemlib::Pose pose, std::vector<lemlib::Pose> path, int closest,
-                            float lookaheadDist) {
+lemlib::Pose lookaheadPoint(lemlib::Pose lastLookahead, lemlib::Pose pose, const std::vector<lemlib::Pose>& path,
+                            int closest, float lookaheadDist) {
     // optimizations applied:
     // only consider intersections that have an index greater than or equal to the point closest
     // to the robot
@@ -189,115 +151,117 @@ lemlib::Pose lookaheadPoint(lemlib::Pose lastLookahead, lemlib::Pose pose, std::
  * @return float curvature
  */
 float findLookaheadCurvature(lemlib::Pose pose, float heading, lemlib::Pose lookahead) {
-    // calculate whether the robot is on the left or right side of the circle
-    float side = lemlib::sgn(std::sin(heading) * (lookahead.x - pose.x) - std::cos(heading) * (lookahead.y - pose.y));
-    // calculate center point and radius
-    float a = -std::tan(heading);
-    float c = std::tan(heading) * pose.x - pose.y;
-    float x = std::fabs(a * lookahead.x + lookahead.y + c) / std::sqrt((a * a) + 1);
-    float d = std::hypot(lookahead.x - pose.x, lookahead.y - pose.y);
-
-    // return curvature
-    return side * ((2 * x) / (d * d));
+    const float dx = lookahead.x - pose.x, dy = lookahead.y - pose.y;
+    const float dist2 = dx * dx + dy * dy;
+    return dist2 > 1e-8f ? 2 * (std::sin(heading) * dx - std::cos(heading) * dy) / dist2 : 0;
 }
+} // namespace
 
-void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bool forwards, bool async) {
-    this->requestMotionStart();
-    // were all motions cancelled?
-    if (!this->motionRunning) return;
-    // if the function is async, run it in a new task
-    if (async) {
-        pros::Task task([&]() { follow(path, lookahead, timeout, forwards, false); });
-        this->endMotion();
-        pros::delay(10); // delay to give the task time to start
+void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bool forwards, bool async,
+                             bool heading_lock) {
+    if (!path.buf || path.size == 0 || timeout <= 0 || !std::isfinite(lookahead) || lookahead <= 0) return;
+    // Own parsed samples even for a caller-provided buffer whose lifetime ends on return.
+    auto pathPoints = getData(path);
+    if (pathPoints.empty()) {
+        infoSink()->error("Empty or malformed path asset; skipping motion");
         return;
     }
+    dispatchMotion(async, [this, pathPoints = std::move(pathPoints), lookahead, timeout, forwards, heading_lock]() {
+        if (heading_lock) {
+            const std::uint32_t start = pros::millis();
+            MoveToPointParams leg {};
+            leg.forwards = forwards;
+            float speed = std::fabs(pathPoints.front().theta);
+            for (const Pose& point : pathPoints) {
+                const auto elapsed = pros::millis() - start;
+                if (!motionRunning || pros::competition::get_status() != motionCompState ||
+                    elapsed >= static_cast<std::uint32_t>(timeout) || !std::isfinite(speed) ||
+                    !std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.theta))
+                    return;
+                const Pose p = getPose();
+                if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.theta)) return;
+                const float dx = point.x - p.x, dy = point.y - p.y;
+                if (std::hypot(dx, dy) > 1e-4f) {
+                    if (speed <= 0) return;
+                    leg.maxSpeed = std::min(speed, 127.0f);
+                    const float bearing = radToDeg(std::atan2(dx, dy)) + (forwards ? 0.0f : 180.0f);
+                    if (!runStraightSegment(point.x, point.y, bearing, timeout - static_cast<int>(elapsed), leg,
+                                            motionCompState))
+                        return;
+                }
+                speed = std::fabs(point.theta);
+                if (speed == 0) return;
+            }
+            return;
+        }
+        Pose pose = this->getPose(true);
+        Pose lastPose = pose;
+        Pose lookaheadPose(0, 0, 0);
+        Pose lastLookahead = pathPoints.at(0);
+        lastLookahead.theta = 0;
+        float curvature;
+        float targetVel;
+        int closestPoint;
+        float leftInput = 0;
+        float rightInput = 0;
+        float prevVel = 0;
+        const auto compState = motionCompState;
+        distTraveled = 0;
 
-    std::vector<lemlib::Pose> pathPoints = getData(path); // get list of path points
-    if (pathPoints.size() == 0) {
-        infoSink()->error("No points in path! Do you have the right format? Skipping motion");
-        // set distTraveled to -1 to indicate that the function has finished
-        distTraveled = -1;
-        // give the mutex back
-        this->endMotion();
-        return;
-    }
-    Pose pose = this->getPose(true);
-    Pose lastPose = pose;
-    Pose lookaheadPose(0, 0, 0);
-    Pose lastLookahead = pathPoints.at(0);
-    lastLookahead.theta = 0;
-    float curvature;
-    float targetVel;
-    float prevLeftVel = 0;
-    float prevRightVel = 0;
-    int closestPoint;
-    float leftInput = 0;
-    float rightInput = 0;
-    float prevVel = 0;
-    int compState = pros::competition::get_status();
-    distTraveled = 0;
+        // loop until the robot is within the end tolerance
+        for (int i = 0; i < timeout / 10 && pros::competition::get_status() == compState && this->motionRunning; i++) {
+            // get the current position of the robot
+            pose = this->getPose(true);
+            if (!forwards) pose.theta -= M_PI;
 
-    // loop until the robot is within the end tolerance
-    for (int i = 0; i < timeout / 10 && pros::competition::get_status() == compState && this->motionRunning; i++) {
-        // get the current position of the robot
-        pose = this->getPose(true);
-        if (!forwards) pose.theta -= M_PI;
+            // update completion vars
+            distTraveled += pose.distance(lastPose);
+            lastPose = pose;
 
-        // update completion vars
-        distTraveled += pose.distance(lastPose);
-        lastPose = pose;
+            // find the closest point on the path to the robot
+            closestPoint = findClosest(pose, pathPoints);
+            // if the robot is at the end of the path, then stop
+            if (pathPoints.at(closestPoint).theta == 0) break;
 
-        // find the closest point on the path to the robot
-        closestPoint = findClosest(pose, pathPoints);
-        // if the robot is at the end of the path, then stop
-        if (pathPoints.at(closestPoint).theta == 0) break;
+            // find the lookahead point
+            lookaheadPose = lookaheadPoint(lastLookahead, pose, pathPoints, closestPoint, lookahead);
+            lastLookahead = lookaheadPose; // update last lookahead position
 
-        // find the lookahead point
-        lookaheadPose = lookaheadPoint(lastLookahead, pose, pathPoints, closestPoint, lookahead);
-        lastLookahead = lookaheadPose; // update last lookahead position
+            // get the curvature of the arc between the robot and the lookahead point
+            float curvatureHeading = M_PI / 2 - pose.theta;
+            curvature = findLookaheadCurvature(pose, curvatureHeading, lookaheadPose);
 
-        // get the curvature of the arc between the robot and the lookahead point
-        float curvatureHeading = M_PI / 2 - pose.theta;
-        curvature = findLookaheadCurvature(pose, curvatureHeading, lookaheadPose);
+            // get the target velocity of the robot
+            targetVel = pathPoints.at(closestPoint).theta;
+            targetVel = slew(targetVel, prevVel, lateralSettings.slew);
+            prevVel = targetVel;
 
-        // get the target velocity of the robot
-        targetVel = pathPoints.at(closestPoint).theta;
-        targetVel = slew(targetVel, prevVel, lateralSettings.slew);
-        prevVel = targetVel;
+            // calculate target left and right velocities
+            float targetLeftVel = targetVel * (2 + curvature * drivetrain.trackWidth) / 2;
+            float targetRightVel = targetVel * (2 - curvature * drivetrain.trackWidth) / 2;
 
-        // calculate target left and right velocities
-        float targetLeftVel = targetVel * (2 + curvature * drivetrain.trackWidth) / 2;
-        float targetRightVel = targetVel * (2 - curvature * drivetrain.trackWidth) / 2;
+            // ratio the speeds to respect the max speed
+            float ratio = std::max(std::fabs(targetLeftVel), std::fabs(targetRightVel)) / 127;
+            if (ratio > 1) {
+                targetLeftVel /= ratio;
+                targetRightVel /= ratio;
+            }
 
-        // ratio the speeds to respect the max speed
-        float ratio = std::max(std::fabs(targetLeftVel), std::fabs(targetRightVel)) / 127;
-        if (ratio > 1) {
-            targetLeftVel /= ratio;
-            targetRightVel /= ratio;
+            if (!motionRunning || pros::competition::get_status() != compState) break;
+            // move the drivetrain
+            if (forwards) {
+                drivetrain.leftMotors->move(targetLeftVel);
+                drivetrain.rightMotors->move(targetRightVel);
+            } else {
+                drivetrain.leftMotors->move(-targetRightVel);
+                drivetrain.rightMotors->move(-targetLeftVel);
+            }
+
+            pros::delay(10);
         }
 
-        // update previous velocities
-        prevLeftVel = targetLeftVel;
-        prevRightVel = targetRightVel;
-
-        // move the drivetrain
-        if (forwards) {
-            drivetrain.leftMotors->move(targetLeftVel);
-            drivetrain.rightMotors->move(targetRightVel);
-        } else {
-            drivetrain.leftMotors->move(-targetRightVel);
-            drivetrain.rightMotors->move(-targetLeftVel);
-        }
-
-        pros::delay(10);
-    }
-
-    // stop the robot
-    drivetrain.leftMotors->move(0);
-    drivetrain.rightMotors->move(0);
-    // set distTraveled to -1 to indicate that the function has finished
-    distTraveled = -1;
-    // give the mutex back
-    this->endMotion();
+        // stop the robot
+        drivetrain.leftMotors->move(0);
+        drivetrain.rightMotors->move(0);
+    });
 }

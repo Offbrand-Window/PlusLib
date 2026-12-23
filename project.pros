@@ -1,11 +1,11 @@
 {
     "py/object": "pros.conductor.project.Project",
     "py/state": {
-        "project_name": "LemLib",
+        "project_name": "PlusLib",
         "target": "v5",
         "templates": {
             "kernel": {
-                "location": "/home/codespace/.config/pros/templates/kernel@4.2.1",
+                "location": "kernel@4.2.1",
                 "metadata": {
                     "cold_addr": "58720256",
                     "cold_output": "bin/cold.package.bin",
