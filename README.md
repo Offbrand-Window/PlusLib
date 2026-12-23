@@ -21,7 +21,7 @@ A VEX V5 differential-drive motion library for PROS, based on **LemLib v0.5.6**.
 Instead of manually downloading/fetching the zip, users of the public release can register the depot once, then apply the template in their V5 project. The same migration warning above applies.
 
 ```sh
-pros c add-depot PlusLib https://raw.githubusercontent.com/Offbrand-Window/PlusLib/main/depot/stable.json
+pros c add-depot PlusLib https://raw.githubusercontent.com/Offbrand-Window/PlusLib/refs/heads/main/depot/stable.json
 pros c apply PlusLib@0.1.0
 ```
 
