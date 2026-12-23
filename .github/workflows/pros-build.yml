@@ -34,10 +34,13 @@ jobs:
 
       - name: Run LemLib/pros-build
         id: test
-        uses: LemLib/pros-build@v4.0.1
+        # GCC 14.3 selects the Cortex-A9 hard-float multilib used by PROS 4.2.x.
+        # The older 13.3 container falls back to soft-float libstdc++.
+        uses: LemLib/pros-build@94da92c3349d46879607ff9185c3b9a479d2b32b # v5.1.0
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.test.outputs.name }}
           path: ${{ github.workspace }}/template/*
+          if-no-files-found: error
