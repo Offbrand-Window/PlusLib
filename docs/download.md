@@ -1,3 +1,17 @@
-# Download PlusLib
+# Install PlusLib
 
-Use the [PlusLib release ZIP and installation instructions](https://github.com/Offbrand-Window/PlusLib#install-the-compiled-pros-template). The upstream LemLib depot installs **LemLib**, not this fork; never apply both to one V5 project. Existing LemLib tuning guides use `lemlib::` names, which remain supported after installing PlusLib.
+**Migrating from LemLib?** Back up your project, record the installed LemLib template version, and remove it with `pros c remove LemLib`. Do not install both templates in the same project: they share headers and native symbols.
+
+Download the [compiled PlusLib template](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.0/PlusLib%400.2.0.zip), not the GitHub source archive. In a V5 PROS 4.2.1 project, open the PROS integrated terminal and run:
+
+```sh
+pros c fetch "/path/to/PlusLib@0.2.0.zip"
+pros c apply PlusLib@0.2.0
+pros make
+```
+
+Replace `/path/to/` with the location where you saved the ZIP. For a depot install instead, use the [PlusLib depot instructions](https://github.com/Offbrand-Window/PlusLib#optional-install-from-the-versioned-depot).
+
+Rebuild all code that uses the headers. Existing LemLib 0.5.6 examples can keep `#include "lemlib/api.hpp"` and the `lemlib::` namespace. In new code, use `#include "pluslib/api.hpp"` and `pluslib::`.
+
+Next, [configure your chassis](./tutorials/2_configuration.md).

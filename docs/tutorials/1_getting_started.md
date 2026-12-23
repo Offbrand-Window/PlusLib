@@ -25,4 +25,8 @@ To install clangd, repeat the steps to install the PROS extension, but search up
 
 ## PlusLib installation
 
-Open the PROS integrated terminal inside your project and follow the [PlusLib installation guide](https://github.com/Offbrand-Window/PlusLib#install-the-compiled-pros-template). Include `"pluslib/api.hpp"` for the PlusLib name or keep `"lemlib/api.hpp"` for existing code. The remaining upstream tutorials describe configuring and tuning the same chassis.
+With your robot project open, follow the [PlusLib installation guide](../download.md). In new code, include `"pluslib/api.hpp"` and use `pluslib::`. Next, [configure your drivetrain and sensors](2_configuration.md).
+
+### Using existing LemLib examples
+
+After installing PlusLib, examples written for LemLib 0.5.6 can keep their existing `#include "lemlib/api.hpp"` and `lemlib::` names. You do not need to install a second library. The repository also includes a [legacy-style example program](https://github.com/Offbrand-Window/PlusLib/blob/main/src/main.cpp) that demonstrates these compatible names.

@@ -1,19 +1,19 @@
 # 2 - Configuration
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+For a complete PlusLib setup, see the [final configuration](#final-configuration) at the end of this tutorial.
 ```
 
 ## Introduction
 
-Now that LemLib has been installed, we need to configure it before we can start using it. Most mistakes happen during configuration, so pay close attention to the instructions.
+Now that PlusLib has been installed, we need to configure it before we can start using it. Most mistakes happen during configuration, so pay close attention to the instructions.
 
 ## Drivetrain
 
 First, we need to configure the motors on our drivetrain. Each motor has 3 properties: the port it's connected to, whether it's reversed or not, and what cartridge is installed (AKA gearbox).
 
 ```{important}
-Motors are on the left side of the robot from the robot's point of view.
+Left and right refer to the robot’s point of view.
 ```
 
 Let's start off by identifying the motors on the robot. We need to figure out what ports they are connected to. This can be done by entering the devices menu on the brain, and observing what port disappears when you unplug a motor. Record what motor is connected to what port. Now, instantiate the motor objects:
@@ -23,12 +23,12 @@ Motors should be created outside of a function, near the top of the file.
 ```
 
 ```cpp
-pros::MotorGroup left_motors({1, 2, 3}); // left motors on ports 1, 2, 3
-pros::MotorGroup right_motors({4, 5, 6}); // right motors on ports 4, 5, 6
+pros::MotorGroup left_motor_group({1, 2, 3}); // left motors on ports 1, 2, 3
+pros::MotorGroup right_motor_group({4, 5, 6}); // right motors on ports 4, 5, 6
 ```
 
 ```{tip}
-Remember, you need `#include "lemlib/api.hpp"` at the top of your file otherwise there will be errors everywhere
+Add `#include "pluslib/api.hpp"` at the top of your source file to use the `pluslib::` types in this tutorial.
 ```
 
 Now, we need to determine which way the motors spin when we apply a positive voltage. This can be done by moving the motor through the devices menu on the brain screen and observing how the drive wheels move. See the table below to determine whether a motor is reversed or not:
@@ -45,8 +45,8 @@ This needs to be done for all motors on the drivetrain
 Now, let's update our configuration. If a motor is reversed, it has a negative port. If its forwards (not reversed), it has a positive port:
 
 ```cpp
-pros::MotorGroup left_motors({-1, 2, -3}); // left motors on ports 1 (reversed), 2 (forwards), and 3 (reversed)
-pros::MotorGroup right_motors({4, -5, 6}); // right motors on ports 4 (forwards), 5 (reversed), and 6 (forwards)
+pros::MotorGroup left_motor_group({-1, 2, -3}); // left motors on ports 1 (reversed), 2 (forwards), and 3 (reversed)
+pros::MotorGroup right_motor_group({4, -5, 6}); // right motors on ports 4 (forwards), 5 (reversed), and 6 (forwards)
 ```
 
 Now, we need to specify what cartridge is used by every motor. The cartridge can be checked by looking at the area below the shaft of the motor. A motor can have one of three cartridges:
@@ -60,15 +60,16 @@ Now, we need to specify what cartridge is used by every motor. The cartridge can
 We need to specify the cartridge configuration in code as well:
 
 ```cpp
-pros::MotorGroup left_motors({-1, 2, -3}, pros::MotorGearset::blue); // left motors use 600 RPM cartridges
-pros::MotorGroup right_motors({4, -5, 6}, pros::MotorGearset::green); // right motors use 200 RPM cartridges
+pros::MotorGroup left_motor_group({-1, 2, -3}, pros::MotorGearset::blue); // left motors use 600 RPM cartridges
+pros::MotorGroup right_motor_group({4, -5, 6}, pros::MotorGearset::blue); // right motors use 600 RPM cartridges
 ```
 
-Now that our motors are fully configured, we need to pass them to LemLib. We can do this through a helper class: `Drivetrain`. It needs the following information:
+Now that our motors are fully configured, we need to pass them to PlusLib. We can do this through a helper class: `Drivetrain`. It needs the following information:
  - Left motor group
  - Right motor group
  - track width
  - wheel diameter
+ - drivetrain RPM
  - horizontal drift
 
 ### Track Width
@@ -84,29 +85,33 @@ Record the track width, we'll need it soon.
 
 ### Drivetrain Wheel Diameter
 
-This one should be self-explanatory. It's the diameter of the wheels on your drivetrain. The diameter on the wheels are actually slightly different than the diameter advertised by Vex (and, as is typical of Vex, this is not documented anywhere). For that reason, LemLib includes constants for all the different wheels, as follows:
+This one should be self-explanatory. It's the diameter of the wheels on your drivetrain. The diameter on the wheels are actually slightly different than the diameter advertised by Vex (and, as is typical of Vex, this is not documented anywhere). For that reason, PlusLib includes constants for all the different wheels, as follows:
 
 ```{note}
 If, for whatever reason, you want a custom wheel size: you can input a number instead of a constant
 ```
 
-| **Wheel Type**     | **Actual Size** | **LemLib Constant**               |
+| **Wheel Type**     | **Actual Size** | **PlusLib Constant**               |
 | ------------------ | --------------- | --------------------------------- |
-| New 2"             | 2.125           | `lemlib::Omniwheel::NEW_2`        |
-| New 2.75"          | 2.75            | `lemlib::Omniwheel::NEW_275`      |
-| Old 2.75"          | 2.75            | `lemlib::Omniwheel::OLD_275`      |
-| Half-Cut New 2.75" | 2.744           | `lemlib::Omniwheel::NEW_275_HALF` |
-| Half-Cut Old 2.75" | 2.74            | `lemlib::Omniwheel::OLD_275_HALF` |
-| New 3.25"          | 3.25            | `lemlib::Omniwheel::NEW_325`      |
-| Old 3.25"          | 3.25            | `lemlib::Omniwheel::OLD_325`      |
-| Half-Cut New 3.25" | 3.246           | `lemlib::Omniwheel::NEW_325_HALF` |
-| Half-Cut Old 3.25" | 3.246           | `lemlib::Omniwheel::OLD_325_HALF` |
-| New 4"             | 4.00            | `lemlib::Omniwheel::NEW_4`        |
-| Old 4"             | 4.18            | `lemlib::Omniwheel::OLD_4`        |
-| Half-Cut New 4"    | 3.995           | `lemlib::Omniwheel::NEW_4_HALF`   |
-| Half-Cut Old 4"    | 4.175           | `lemlib::Omniwheel::OLD_4_HALF`   |
+| New 2"             | 2.125           | `pluslib::Omniwheel::NEW_2`        |
+| New 2.75"          | 2.75            | `pluslib::Omniwheel::NEW_275`      |
+| Old 2.75"          | 2.75            | `pluslib::Omniwheel::OLD_275`      |
+| Half-Cut New 2.75" | 2.744           | `pluslib::Omniwheel::NEW_275_HALF` |
+| Half-Cut Old 2.75" | 2.74            | `pluslib::Omniwheel::OLD_275_HALF` |
+| New 3.25"          | 3.25            | `pluslib::Omniwheel::NEW_325`      |
+| Old 3.25"          | 3.25            | `pluslib::Omniwheel::OLD_325`      |
+| Half-Cut New 3.25" | 3.246           | `pluslib::Omniwheel::NEW_325_HALF` |
+| Half-Cut Old 3.25" | 3.246           | `pluslib::Omniwheel::OLD_325_HALF` |
+| New 4"             | 4.00            | `pluslib::Omniwheel::NEW_4`        |
+| Old 4"             | 4.18            | `pluslib::Omniwheel::OLD_4`        |
+| Half-Cut New 4"    | 3.995           | `pluslib::Omniwheel::NEW_4_HALF`   |
+| Half-Cut Old 4"    | 4.175           | `pluslib::Omniwheel::OLD_4_HALF`   |
 
 Record the wheel diameter, we'll need it soon.
+
+### Drivetrain RPM
+
+Enter the nominal wheel RPM after any external gearing. In this example, 600 RPM motors drive the wheels through a 36-tooth driving gear and a 60-tooth driven gear (600 × 36 / 60 = 360 RPM). Both sides must use the same drive ratio.
 
 ### Horizontal Drift
 
@@ -122,17 +127,17 @@ This needs to be created after the motors and motor groups have been created, an
 
 ```cpp
 // drivetrain settings
-lemlib::Drivetrain drivetrain(&left_motor_group, // left motor group
+pluslib::Drivetrain drivetrain(&left_motor_group, // left motor group
                               &right_motor_group, // right motor group
                               10, // 10 inch track width
-                              lemlib::Omniwheel::NEW_4, // using new 4" omnis
+                              pluslib::Omniwheel::NEW_4, // using new 4" omnis
                               360, // drivetrain rpm is 360
                               2 // horizontal drift is 2 (for now)
 );
 ```
 ## Odometry
 
-Odometry is the algorithm that tracks the robots position. It does this through internal motors encoders (IME) and/or tracking wheels and/or V5 Inertial Sensors (IMU). We need to configure these sensors so LemLib can interact with them
+Odometry is the algorithm that tracks the robots position. It does this through internal motors encoders (IME) and/or tracking wheels and/or V5 Inertial Sensors (IMU). We need to configure these sensors so PlusLib can interact with them
 
 ### IMU
 
@@ -156,7 +161,7 @@ Tracking wheels are independent wheels that have an encoder attached to them. Se
 :align: center
 ```
 
-LemLib can work on any tracking setup, but some setups perform much better than others. See the table below:
+PlusLib can work on any tracking setup, but some setups perform much better than others. See the table below:
 
 #### Heading Tracking
 
@@ -214,13 +219,13 @@ pros::adi::Encoder adi_encoder('A', 'B');
 The V5 rotation sensor, for this purpose, is identical to the optical shaft encoder. The difference is that it uses a V5 smart port, not ADI ports. See the example below:
 
 ```cpp
-// create a v5 rotation sensor on port 1
-pros::Rotation rotation_sensor(1);
+// create a v5 rotation sensor on port 20
+pros::Rotation rotation_sensor(20);
 ```
 
 ##### Determining Reversal
 
-Next, we need to determine if the encoders are reversed or not. We will determine this by printing their values to the brain screen. Use the snippet below to print the encoder readings to the brain:
+Next, we need to determine if the encoders are reversed or not. We will determine this by printing their values to the brain screen. The examples below use `pros::lcd` to print the readings. If the brain screen stays blank on PROS 4, install the optional display library with `pros c install liblvgl` and rebuild your project.
 
 ```{important}
 remove the while loop in initialize after you have determined whether the tracking wheels should be reversed or not
@@ -229,17 +234,17 @@ remove the while loop in initialize after you have determined whether the tracki
 ```cpp
 // replace 'A', 'B', with the ports the sensor is connected to
 pros::adi::Encoder vertical_encoder('A', 'B');
-// replace 1 with the port the rotation sensor is connected to
-pros::Rotation horizontal_sensor(1);
+// replace 20 with the port the rotation sensor is connected to
+pros::Rotation horizontal_sensor(20);
 
 // this runs at the start of the program
 void initialize() {
     pros::lcd::initialize(); // initialize brain screen
     while (true) { // infinite loop
         // print measurements from the adi encoder
-        pros::lcd::print(0, "ADI Encoder: %i", adi_encoder.get_value());
+        pros::lcd::print(0, "ADI Encoder: %i", vertical_encoder.get_value());
         // print measurements from the rotation sensor
-        pros::lcd::print(1, "Rotation Sensor: %i", rotation_sensor.get_position());
+        pros::lcd::print(1, "Rotation Sensor: %i", horizontal_sensor.get_position());
         pros::delay(10); // delay to save resources. DO NOT REMOVE
     }
 }
@@ -257,7 +262,7 @@ To reverse an ADI Encoder, simply pass `true` to the encoder constructors after 
 // reversed ADI Encoder
 pros::adi::Encoder adi_encoder('A', 'B', true);
 // reversed rotation sensor
-pros::Rotation rotation_sensor(-1);
+pros::Rotation rotation_sensor(-20);
 ```
 
 #### Offsets
@@ -304,18 +309,18 @@ pros::Rotation horizontal_encoder(20);
 // vertical tracking wheel encoder
 pros::adi::Encoder vertical_encoder('C', 'D', true);
 // horizontal tracking wheel
-lemlib::TrackingWheel horizontal_tracking_wheel(&horizontal_encoder, lemlib::Omniwheel::NEW_275, -5.75);
+pluslib::TrackingWheel horizontal_tracking_wheel(&horizontal_encoder, pluslib::Omniwheel::NEW_275, -5.75);
 // vertical tracking wheel
-lemlib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, lemlib::Omniwheel::NEW_275, -2.5);
+pluslib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, pluslib::Omniwheel::NEW_275, -2.5);
 ```
 
 ### Odometry Config
 
-Now that we have configured all the sensors we need for 
+Now that we have configured all the sensors, we can pass them to PlusLib using `OdomSensors`.
 
 ```cpp
-lemlib::OdomSensors sensors(&vertical_tracking_wheel, // vertical tracking wheel 1, set to null
-                            nullptr, // vertical tracking wheel 2, set to nullptr as we are using IMEs
+pluslib::OdomSensors sensors(&vertical_tracking_wheel, // first vertical tracking wheel
+                            nullptr, // no second vertical tracking wheel
                             &horizontal_tracking_wheel, // horizontal tracking wheel 1
                             nullptr, // horizontal tracking wheel 2, set to nullptr as we don't have a second one
                             &imu // inertial sensor
@@ -328,7 +333,7 @@ We aren't going to tune the PIDs in this tutorial, but we will in the next. For 
 
 ```cpp
 // lateral PID controller
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+pluslib::ControllerSettings lateral_controller(10, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               3, // derivative gain (kD)
                                               3, // anti windup
@@ -340,7 +345,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 );
 
 // angular PID controller
-lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
+pluslib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               10, // derivative gain (kD)
                                               3, // anti windup
@@ -354,19 +359,22 @@ lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
 
 ## Final Configuration
 
-Now we have all the necessary information to configure LemLib. See the code block below:
+Now we have all the necessary information to configure PlusLib. See the code block below. Replace the example ports, dimensions, gearing, sensor offsets, and controller gains with your robot’s actual configuration:
 
 ```cpp
+#include "main.h"
+#include "pluslib/api.hpp"
+
 // left motor group
-pros::MotorGroup left_motor_group({-1, 2, -3}, pros::MotorGears::blue);
+pros::MotorGroup left_motor_group({-1, 2, -3}, pros::MotorGearset::blue);
 // right motor group
-pros::MotorGroup right_motor_group({4, -5, 6}, pros::MotorGears::green);
+pros::MotorGroup right_motor_group({4, -5, 6}, pros::MotorGearset::blue);
 
 // drivetrain settings
-lemlib::Drivetrain drivetrain(&left_motor_group, // left motor group
+pluslib::Drivetrain drivetrain(&left_motor_group, // left motor group
                               &right_motor_group, // right motor group
                               10, // 10 inch track width
-                              lemlib::Omniwheel::NEW_4, // using new 4" omnis
+                              pluslib::Omniwheel::NEW_4, // using new 4" omnis
                               360, // drivetrain rpm is 360
                               2 // horizontal drift is 2 (for now)
 );
@@ -378,20 +386,20 @@ pros::Rotation horizontal_encoder(20);
 // vertical tracking wheel encoder
 pros::adi::Encoder vertical_encoder('C', 'D', true);
 // horizontal tracking wheel
-lemlib::TrackingWheel horizontal_tracking_wheel(&horizontal_encoder, lemlib::Omniwheel::NEW_275, -5.75);
+pluslib::TrackingWheel horizontal_tracking_wheel(&horizontal_encoder, pluslib::Omniwheel::NEW_275, -5.75);
 // vertical tracking wheel
-lemlib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, lemlib::Omniwheel::NEW_275, -2.5);
+pluslib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, pluslib::Omniwheel::NEW_275, -2.5);
 
 // odometry settings
-lemlib::OdomSensors sensors(&vertical_tracking_wheel, // vertical tracking wheel 1, set to null
-                            nullptr, // vertical tracking wheel 2, set to nullptr as we are using IMEs
+pluslib::OdomSensors sensors(&vertical_tracking_wheel, // first vertical tracking wheel
+                            nullptr, // no second vertical tracking wheel
                             &horizontal_tracking_wheel, // horizontal tracking wheel 1
                             nullptr, // horizontal tracking wheel 2, set to nullptr as we don't have a second one
                             &imu // inertial sensor
 );
 
 // lateral PID controller
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+pluslib::ControllerSettings lateral_controller(10, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               3, // derivative gain (kD)
                                               3, // anti windup
@@ -403,7 +411,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 );
 
 // angular PID controller
-lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
+pluslib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               10, // derivative gain (kD)
                                               3, // anti windup
@@ -415,7 +423,7 @@ lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
 );
 
 // create the chassis
-lemlib::Chassis chassis(drivetrain, // drivetrain settings
+pluslib::Chassis chassis(drivetrain, // drivetrain settings
                         lateral_controller, // lateral PID settings
                         angular_controller, // angular PID settings
                         sensors // odometry sensors
@@ -441,4 +449,4 @@ void initialize() {
 
 ## Conclusion
 
-You have now configured LemLib! We'll cover driver control next.
+You have now configured PlusLib! We'll cover driver control next.

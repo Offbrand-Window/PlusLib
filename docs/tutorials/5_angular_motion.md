@@ -1,10 +1,10 @@
 # 5 - Angular Motions
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+These examples assume a configured `chassis`. See [Configure your PlusLib chassis](2_configuration.md) for the motor, sensor and controller setup.
 ```
 
-Turning motions are the simplest motions LemLib can perform. All of the motions will rotate the robot in some way, and only use the angular PID controller.
+PlusLib offers two ways to turn using the angular PID controller: rotate in place, or lock one side of the drivetrain and swing around it. Either turn can target a field heading or a point.
 
 ## Turn To Heading
 
@@ -23,11 +23,11 @@ chassis.turnToHeading(270, 4000); // turns the robot to face 270 degrees,
                                   // with a timeout of 4000 ms
 ```
 
-`lemlib::Chassis::turnToHeading()` also has to more optional arguments, which can be used to customize the behavior of the movement.
+`pluslib::Chassis::turnToHeading()` also accepts two optional arguments.
 
-The first is `params` which is a `struct` containing named settings, and `async`, which controls whether the movement blocks execution or not.
+Use `params` to customize the motion. Set `async` to `false` to wait for the turn to finish before running the next line.
 
-Here's an example of the same function call from above, but with all of the default values filled in:
+Here's an example of the same function call from above, but with a speed limit of 120 and asynchronous execution:
 
 ```cpp
 chassis.turnToHeading(
@@ -44,7 +44,7 @@ chassis.turnToHeading(
 {cpp:func}`turnToPoint <lemlib::Chassis::turnToPoint>` and {cpp:class}`TurnToPointParams <lemlib::TurnToPointParams>` API references.
 ```
 
-`turnToPoint` motions work exactly the same as `turnToHeading` motions, except they target a point in Cartesian coordinates on the field, instead of a heading. This is particularly useful if you want to turn to face a game object with a fixed position, regardless if your position on the field.
+`turnToPoint` motions work exactly the same as `turnToHeading` motions, except they target a point in Cartesian coordinates on the field, instead of a heading. This is particularly useful if you want to turn to face a game object with a fixed position, from different starting positions.
 
 ```{tip}
 For the best results, don't attempt to turn the chassis to points within 10" of the chassis. You'll get better results the farther away the point is from the bot.
@@ -54,7 +54,7 @@ Here's an example of how you'd use it:
 
 ```cpp
 // turn to the point (53, 53) with a timeout of 1000 ms
-chassis.turnTo(53, 53, 1000);
+chassis.turnToPoint(53, 53, 1000);
 ```
 
 Similar to `turnToHeading`, the motion also takes two optional arguments, `params` and `async`. 
@@ -70,11 +70,11 @@ Swing motions are unique in that they only use half the drivetrain to move.
 Here's an example of how you'd use a swing turn:
 
 ```cpp
-chassis.setPose(0,0,0); // the robot now things that its at (0,0) with heading of 0 degrees
-chassis.swingToHeading(45, 4000); // swing to face 45 degrees, with a timeout of 4000 ms
+chassis.setPose(0, 0, 0); // start at the origin, facing 0 degrees
+chassis.swingToHeading(45, pluslib::DriveSide::LEFT, 4000); // lock the left wheels; turn to 45 degrees
 ```
 
-The following illustration shows that this motion looks like if everything worked successfully:
+The following illustration shows what this motion looks like if everything worked successfully:
 
 ```{image} ../assets/5_angular_motion/swing-turn.svg
 :width: 400
@@ -92,6 +92,6 @@ As with all the other turn motions `swingToHeading` also takes a `params` and `a
 `swingToPoint` works exactly like `swingToHeading`, except it turns to face a point rather than a heading.
 
 ```cpp
-chassis.swingToPoint(53, 53, 4000); // swing to face the point (53, 53) degrees, with a timeout of 4000 ms
+chassis.swingToPoint(53, 53, pluslib::DriveSide::LEFT, 4000); // face (53, 53) with the left wheels locked
 ```
 As with all the other turn motions `swingToPoint` also takes a `params` and `async` argument, which works exactly like the others do.

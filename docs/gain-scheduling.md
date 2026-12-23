@@ -178,7 +178,7 @@ void updateMechanism(float target, float measured) {
 }
 ```
 
-Use a consistent update rate. LemLib and PlusLib's gains use discrete, per-update integral and derivative, not values automatically scaled by elapsed seconds. Chassis control loops typically run at ~10 ms intervals. Do not copy coefficients tuned for a different update rate without testing.
+Use a consistent update rate. PlusLib accumulates integral error and calculates the change in error once per update; it does not scale either term by elapsed seconds. Chassis control loops typically run at ~10 ms intervals. Do not copy coefficients tuned for a different update rate without testing.
 
 For a custom **fixed-setpoint** PID, explicitly choose the anchor when commanding a new motion:
 
@@ -218,7 +218,7 @@ chassis.angularPID.setGainSchedule(pluslib::GainSchedule{});
 
 If a schedule is empty it is disabled. If any setpoint is negative, duplicate, or non-finite, or any gain is non-finite, the entire schedule is invalid; PlusLib falls back to the original P/I/D. No partial table is silently used. Check `valid()` before enabling a new schedule. Zero is a legal setpoint.
 
-For scheduled operation the integral contribution accumulates each update using that update's kI-weighted error. A change to kI does not retroactively re-scale the whole accumulated history (setting a scheduled kI to zero does not by itself erase prior integral contribution). The usual windup range and sign-flip behavior still apply. Reset the controller when starting a fresh motion or changing schedules. Interpolation avoids hard jumps between gain rows but cannot guarantee perfectly smooth motor output; clipping, discrete derivatives, kP changes, path steering and disturbances can still produce abrupt changes. With no active schedule, the original LemLib PID math is preserved.
+For scheduled operation the integral contribution accumulates each update using that update's kI-weighted error. A change to kI does not retroactively re-scale the whole accumulated history (setting a scheduled kI to zero does not by itself erase prior integral contribution). The usual windup range and sign-flip behavior still apply. Reset the controller when starting a fresh motion or changing schedules. Interpolation avoids hard jumps between gain rows but cannot guarantee perfectly smooth motor output; clipping, discrete derivatives, kP changes, path steering and disturbances can still produce abrupt changes. With no active schedule, PlusLib uses the fixed P, I and D gains you supplied.
 
 ## A practical VEX tuning sequence
 

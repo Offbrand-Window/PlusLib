@@ -1,17 +1,9 @@
 # PlusLib support
 
-For issues with PlusLib or its extensions, report them at [PlusLib GitHub Issues](https://github.com/Offbrand-Window/PlusLib/issues). Include the installed version, a minimal reproducible example, drivetrain configuration and whether the issue also occurs with conventional fixed PID gains. For issues specific to the original project, the upstream resources below may be useful. The original LemLib community does not maintain this fork.
+Search [PlusLib issues](https://github.com/Offbrand-Window/PlusLib/issues) for the behavior you are seeing. If it has not been reported, open an issue there and include:
 
+- The installed PlusLib template and PROS kernel versions.
+- The smallest code sample that reproduces the problem, plus the expected and observed behavior.
+- For motion problems, the drivetrain and sensor configuration, starting pose, target, units and timeout. If you use gain scheduling, note whether the issue also occurs with fixed gains.
 
-If you love LemLib, and want to give back to the community, there are many ways to do so.
-
-## Testing
-
-Testing is a great way to help us speed up development. Testing is required for all of our pull requests in order to assure the quality of our software, but lack of access to V5 hardware and time constraints can often make it difficult to get things tested quickly.
-
-To get started, join our [Discord](https://discord.gg/pCHr7XZUTj), and check out the pull requests that need testing [here](https://github.com/LemLib/LemLib/pulls?q=is%3Aopen+is%3Apr+label%3A%22Needs+Testing%22).
-
-## Contributing
-
-Contributing is another great way to help us improve LemLib. All contributions are welcome, no matter how large or small. We ask that before you contribute, you read the [contributing guide](./contribute.md).
-
+To help test a proposed change on hardware, find the [PlusLib pull request](https://github.com/Offbrand-Window/PlusLib/pulls) and report the robot configuration and results there. See [Contributing to PlusLib](./contribute.md) for the test instructions.

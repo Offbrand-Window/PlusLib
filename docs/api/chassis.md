@@ -1,12 +1,14 @@
-# Main API
+# PlusLib chassis API
 
 ## Chassis
+
+Use `pluslib::Chassis` to configure the drivetrain and command motion.
 
 ```{doxygenclass} lemlib::Chassis
 :members:
 ```
 
-For quick examples and signatures of new types/calls, see [PlusLib API extensions](pluslib.md).
+For waypoint paths, heading lock and signed distance drives, see the [PlusLib movement calls](pluslib.md).
 
 ## Movement Options
 
@@ -54,8 +56,6 @@ For quick examples and signatures of new types/calls, see [PlusLib API extension
 ```{doxygenclass} lemlib::ControllerSettings
 :members:
 ```
-
-<!--TODO: figure out whether this should be documented or not-->
 
 ```{doxygenclass} lemlib::ExitCondition
 :members:

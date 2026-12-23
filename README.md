@@ -1,6 +1,6 @@
 # PlusLib
 
-A VEX V5 differential-drive motion library for PROS, based on **LemLib v0.5.6**. PlusLib keeps the LemLib chassis, odometry, PID settings and existing autonomous calls. It adds coordinate-list pure pursuit, heading-aware pose paths, straight/locked translations and signed distance moves in inches, and optional interpolated PID gain schedules.
+PlusLib is a C++ motion-control library for VEX V5 differential-drive robots using PROS. Follow a list of field coordinates, approach a waypoint at a chosen heading, or drive a signed distance in inches. Tune with fixed PID gains or schedule different gains for different distances and turns.
 
 ## Install the compiled PROS template
 
@@ -14,7 +14,7 @@ A VEX V5 differential-drive motion library for PROS, based on **LemLib v0.5.6**.
    pros make
    ```
 
-4. Include `"pluslib/api.hpp"` and use `pluslib::Chassis`. Existing `"lemlib/api.hpp"` / `lemlib::Chassis` code remains valid. The two names refer to the same implementation. Rebuild *all* code that uses the headers when changing versions.
+4. For new code, include `"pluslib/api.hpp"` and use `pluslib::Chassis`. Existing LemLib 0.5.6 examples can keep their `lemlib/...` headers (including `"lemlib/api.hpp"`) and `lemlib::` names. Both namespaces refer to the same implementation. Rebuild *all* code that uses the headers when changing versions.
 
 ### Optional: install from the versioned depot
 
@@ -43,14 +43,14 @@ void example(pluslib::Chassis& chassis) {
 }
 ```
 
-Coordinates and signed distances are in **inches**; bearings are **degrees clockwise from +Y** (90° is +X). `timeout` is milliseconds per motion, not per waypoint. Speed limits follow LemLib's 0–127 motor-command scale; `false` in the async slot waits before the next call. Heading lock cannot make a tank chassis strafe: set up the correct bearing or allow the robot to align before it drives. Turns, wheel slip and sensor noise make perfect straightness impossible on hardware. Start with moderate speed, tune on your own field, and leave enough stopping distance.
+Coordinates and signed distances are in **inches**; bearings are **degrees clockwise from +Y** (90° is +X). `timeout` is milliseconds per motion, not per waypoint. Speed limits use a 0–127 motor-command scale; `false` in the async slot waits before the next call. Heading lock cannot make a tank chassis strafe: set up the correct bearing or allow the robot to align before it drives. Turns, wheel slip and sensor noise make perfect straightness impossible on hardware. Start with moderate speed, tune on your own field, and leave enough stopping distance.
 
 ### Motion behavior
 
 | API | Unlocked | Heading lock |
 | --- | --- | --- |
-| `moveToPoint` | Original LemLib point approach | Align to the line from the current pose to the target, then drive on that bearing. |
-| `moveToPose` | Original LemLib boomerang approach | Align to the travel line, drive it, then turn in place to the requested final heading. |
+| `moveToPoint` | Steer toward the target while driving. | Align to the line from the current pose to the target, then drive on that bearing. |
+| `moveToPose` | Follow a curved (boomerang) approach to the final pose. | Align to the travel line, drive it, then turn in place to the requested final heading. |
 | `moveToPath` | Ordered polyline with curvature-based pursuit. Larger lookahead smooths corners; reduce it if the robot cuts too far inside. | Straight legs with a stationary turn between different bearings. |
 | `moveToPosePath` | Smooth cubic Hermite reference through pose waypoints, with waypoint headings as tangents. Lookahead is not a guarantee of hitting intermediate headings exactly. Equal positions with different headings request a pivot. | Drive straight to each pose and turn in place to its requested heading. |
 | `moveDistance` | Compute a target from the starting pose and supplied heading; use normal point steering. | Default: align to the supplied field heading, then track signed travel. Negative distance **or** `.forwards = false` selects reverse; they do not cancel each other. |
@@ -91,7 +91,7 @@ A 30-inch setpoint interpolates halfway between the 24- and 36-inch rows, produc
 
 ## Documentation
 
-Start with the [PlusLib documentation site](https://offbrand-window.github.io/PlusLib/) or the [source documentation home](docs/index.md). It includes the original LemLib tutorials and API reference, plus [PlusLib's coordinate paths, pose paths, heading lock and distance guide](docs/pluslib-motions.md), the [gain-scheduling guide](docs/gain-scheduling.md), and a [quick API reference for the new methods](docs/api/pluslib.md).
+Start with the [PlusLib documentation site](https://offbrand-window.github.io/PlusLib/) or the [source documentation home](docs/index.md). Use the [tutorials](docs/tutorials/1_getting_started.md) to configure and tune a robot. For motion planning, see the [coordinate paths, pose paths, heading lock and distance guide](docs/pluslib-motions.md), the [gain-scheduling guide](docs/gain-scheduling.md), and a [quick API reference for the new methods](docs/api/pluslib.md).
 
 ## Build the library from source
 
@@ -101,7 +101,7 @@ In a PROS integrated terminal at the root of this repository with the ARM V5 too
 pros make template
 ```
 
-This builds the native ARM archive and packages it with its public headers and licenses. Do not copy this repository's firmware directory over a robot project; install the template instead. For project setup/odometry/tuning see the [upstream 0.5.6 docs](https://lemlib.readthedocs.io/en/v0.5.6/) and the [PROS Conductor guide](https://pros.cs.purdue.edu/v5/cli/conductor.html).
+This builds the native ARM archive and packages it with its public headers and licenses. Do not copy this repository's firmware directory over a robot project; install the template instead. For project setup/odometry/tuning see the [PlusLib tutorials](docs/tutorials/1_getting_started.md) and the [PROS Conductor guide](https://pros.cs.purdue.edu/v5/cli/conductor.html).
 
 ## Developer tests
 

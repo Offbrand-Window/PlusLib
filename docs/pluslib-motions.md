@@ -1,11 +1,11 @@
 # PlusLib motions: paths, heading lock and distance
 
-These APIs are native additions to PlusLib, starting with 0.1.0. Every original LemLib 0.5.6 public motion remains available under both `lemlib::` and `pluslib::` names. See [installation](download.md) and [configuration](tutorials/2_configuration.md) first.
+To follow field coordinates, use `moveToPath`; to specify headings at the waypoints, use `moveToPosePath`. To drive a signed distance along a bearing, use `moveDistance`. The examples below assume you have [installed PlusLib](download.md) and [configured a chassis](tutorials/2_configuration.md).
 
 ## Coordinates and timing
 
-- Use **inches** in field coordinates. `chassis.setPose(x, y, theta)` uses the same convention as LemLib: 0° points along +Y, 90° toward +X, with degrees increasing clockwise.
-- Timeout is milliseconds for the **entire accepted motion once it starts**, not a fresh timeout per waypoint. The default async argument is `true`. A call with `false` waits for its own motion to finish. As in LemLib, an async call may wait for admission behind an existing movement.
+- Use **inches** in field coordinates. `chassis.setPose(x, y, theta)` uses compass headings: 0° points along +Y, 90° toward +X, with degrees increasing clockwise.
+- Timeout is milliseconds for the **entire accepted motion once it starts**, not a fresh timeout per waypoint. The default async argument is `true`. A call with `false` waits for its own motion to finish. An async call may wait for admission behind an existing movement.
 - Input coordinate lists are owned by the queued motion. Still keep the chassis, motor groups and tracking sensors alive until all accepted async work finishes.
 - Speed values use the PROS -127 to 127 command scale, not inches per second. Use positive maximum/minimum magnitudes and `forwards` or signed distance to determine movement direction.
 
@@ -76,7 +76,7 @@ The controller aligns in place to the bearing of the target, then tracks that fi
 
 Heading lock does not mean zero angular motor correction: the two wheel commands correct heading error. It means the commanded bearing stays fixed, rather than steering toward a changing target angle. If the robot is displaced sideways or slips, it may not reach the endpoint within the tolerance; allow room and handle timeouts. The controller cannot physically correct cross-track error without some change of direction. It also cannot guarantee a perfectly straight line on real hardware. Tune slew and speeds to avoid unnecessary rapid pivots; locked moves and normal curved moves serve different needs.
 
-The asset-based LemLib form `follow(path, lookahead, timeout, forwards, async, heading_lock)` can also use the trailing flag. It follows the existing profile in its default mode; when locked it makes straight legs through the asset's points. For locked routes use a sparse coordinate list rather than a dense asset, to avoid unnecessary stops.
+The asset-based PlusLib motion `follow(path, lookahead, timeout, forwards, async, heading_lock)` can also use the trailing flag. It follows the existing profile in its default mode; when locked it makes straight legs through the asset's points. For locked routes use a sparse coordinate list rather than a dense asset, to avoid unnecessary stops.
 
 ## Drive a distance instead of calculating a point
 
@@ -98,7 +98,7 @@ targetX = startingX + signedTravel * sin(thetaDegrees * pi / 180)
 targetY = startingY + signedTravel * cos(thetaDegrees * pi / 180)
 ```
 
-For example, starting from (10, 20), a positive 12-inch move at 90° targets (22, 20), and the negative version targets (-2, 20). `moveDistance` defaults to heading lock. Pass a final `false` and leave `headingLock` false to use the usual LemLib point steering to the computed endpoint. The unlocked steering behavior does not impose a final orientation.
+For example, starting from (10, 20), a positive 12-inch move at 90° targets (22, 20), and the negative version targets (-2, 20). `moveDistance` defaults to heading lock. Pass a final `false` and leave `headingLock` false to use PlusLib’s default point steering to the computed endpoint. The unlocked steering behavior does not impose a final orientation.
 
 ## Gain scheduling
 

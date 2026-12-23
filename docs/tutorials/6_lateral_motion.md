@@ -1,10 +1,10 @@
 # 6 - Lateral Motion
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+These examples assume a configured `chassis`. See [Configure your PlusLib chassis](2_configuration.md) for the motor, sensor and controller setup.
 ```
 
-In most autons, you don't just want to spin the chassis in circles, you also want to move across the field. LemLib provides two PID based motions designed to do exactly this: `moveToPoint` and `moveToPose`. Both of these motions use both the angular and lateral PID controllers under the hood, meaning both will need to be tuned.
+Use `chassis.moveToPoint` to reach a field coordinate, or `chassis.moveToPose` when the final heading matters too. Both PlusLib motions use the angular and lateral PID controllers, so tune both before testing.
 
 ## Move To Point
 
@@ -24,7 +24,7 @@ Here's a visualization of how that movement would look:
 :width: 600
 ```
 
-Just like the other motions we've covered so far this motion takes optional `params` and `async` parameters.
+The optional `params` argument controls the motion, and `async` determines whether the call waits for it to finish. To align first and then hold a straight heading instead of continuously steering toward the point, see [heading lock](../pluslib-motions.md#heading-lock).
 
 Here's an example of that:
 
@@ -40,9 +40,9 @@ chassis.moveToPoint(20, 15, 4000, {.forwards = false}, true);
 
 ## Move To Pose
 
-Sometimes you need to be able to control what heading the chassis ends up at at the end move a lateral movement. LemLib provides you with a way to do this with the `moveToPose` motion. This motion uses a [boomerang](https://www.desmos.com/calculator/sptjw5szex) controller under the hood, with some added features.
+Use `moveToPose` when you need to approach a target from a particular direction. In its default mode, PlusLib uses a [boomerang controller](https://www.desmos.com/calculator/sptjw5szex) to curve toward the requested pose.
 
-This motion works very similarly to the previous motion, except it attempts to move to a intermediate carrot point that changes position as the chassis gets closer. We highly recommend that you play around with the Desmos graph for a bit to see how it works.
+This motion works very similarly to the previous motion, except it attempts to move to an intermediate carrot point that changes position as the chassis gets closer. We highly recommend that you play around with the Desmos graph for a bit to see how it works.
 
 ```{important}
 This motion tends to be a bit slower than the `moveToPoint`, so you should prefer `moveToPoint` where you do not need the extra accuracy.
@@ -68,7 +68,7 @@ In particular, the `lead` and `horizontalDrift` members are specific to the boom
 
 `lead` scales how far away the carrot point is away from the target point. Increasing it will cause the chassis to make a wider turn, while decreasing it will cause the turn to be tighter.
 
-`horizontalDrift` is a feature we added to the original boomerang controller that ensures compatibility with drivetrains with both all omni wheels (drift drive), or drivetrains with center traction wheels. It controls how fast the chassis can move while turning. If you have a drift drive, we recommend starting with a value of 2, while a drivetrain with center traction wheels should start with a value of 8.
+The `horizontalDrift` value controls how fast the chassis can move while turning. It lets you account for differences in traction between an all-omni drivetrain and one with center traction wheels. If you have a drift drive, we recommend starting with a value of 2, while a drivetrain with center traction wheels should start with a value of 8.
 
 Here's an example of how they'd be used:
 
@@ -78,7 +78,7 @@ chassis.moveToPose(
     0, // y = 0
     0, // theta = 0
     4000, // timeout of 4000ms
-    {.lead = 0.3, .horizontalDrift = 8}
+    {.horizontalDrift = 8, .lead = 0.3f}
 );
 ```
 

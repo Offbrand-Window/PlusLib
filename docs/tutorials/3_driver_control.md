@@ -1,7 +1,7 @@
 # 3 - Driver Control
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+For a complete PlusLib setup, see the [final configuration](2_configuration.md#final-configuration) in the previous tutorials.
 ```
 
 ## Introduction
@@ -43,7 +43,7 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 void opcontrol() {
     // loop forever
     while (true) {
-        // get left y and right x positions
+        // get left y and left x positions
         int leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
         int leftX = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_X);
 
@@ -88,7 +88,7 @@ For example, if the steering input and throttle input are both maxed out at 127,
 This means the drive won't move forward at full speed, nor will it turn at full speed. 
 This can be undesired behavior, as you may want steering to be consistent, no matter what throttle you provide.
 
-Luckily, LemLib provides you the authority to choose your desired behavior through the `desaturateBias` param.
+Luckily, PlusLib provides you the authority to choose your desired behavior through the `desaturateBias` param.
 `desaturateBias` has a range of 0 to 1, and only has an effect if motor output would be above 127.
 If set to 0, steering will be reduced until the motor output is below 127, leaving throttle alone, and vice versa for a value 1.
 The default is 0.5, where steering and throttle have the same priority. 
@@ -100,7 +100,7 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 void opcontrol() {
     // loop forever
     while (true) {
-        // get left y and right x positions
+        // get left y and left x positions
         int leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
         int leftX = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_X);
 
@@ -125,7 +125,7 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 void opcontrol() {
     // loop forever
     while (true) {
-        // get left y and right x positions
+        // get left y and left x positions
         int leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
         int leftX = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_X);
 
@@ -189,19 +189,19 @@ Instead of the regular linear relationship between controller input and drivetra
 
 ```cpp
 // input curve for throttle input during driver control
-lemlib::ExpoDriveCurve throttle_curve(3, // joystick deadband out of 127
+pluslib::ExpoDriveCurve throttle_curve(3, // joystick deadband out of 127
                                      10, // minimum output where drivetrain will move out of 127
                                      1.019 // expo curve gain
 );
 
 // input curve for steer input during driver control
-lemlib::ExpoDriveCurve steer_curve(3, // joystick deadband out of 127
+pluslib::ExpoDriveCurve steer_curve(3, // joystick deadband out of 127
                                   10, // minimum output where drivetrain will move out of 127
                                   1.019 // expo curve gain
 );
 
 // create the chassis
-lemlib::Chassis chassis(drivetrain,
+pluslib::Chassis chassis(drivetrain,
                         lateral_controller,
                         angular_controller,
                         sensors,

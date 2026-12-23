@@ -1,12 +1,12 @@
 # 4 - PID Tuning
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+For a complete PlusLib setup, see the [final configuration](2_configuration.md#final-configuration) in the previous tutorials.
 ```
 
 ## Introduction
 
-PIDs are used in the majority of motion algorithms in LemLib. There are 2 PID Controllers used by LemLib: one for lateral motion, and one for angular motion. This tutorial will focus on tuning those PIDs.
+PIDs are used in the majority of motion algorithms in PlusLib. The PlusLib chassis uses two PID controllers: one for lateral motion and one for angular motion. This tutorial will focus on tuning those PIDs.
 
 ## What is a PID?
 
@@ -25,13 +25,13 @@ A PID is a controller. It controls a mechanism. It takes a numerical input, and 
 Here is the PID settings we copy/pasted earlier:
 
 ```cpp
-lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
+pluslib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               10, // derivative gain (kD)
                                               3, // anti windup
-                                              1, // small error range, in inches
+                                              1, // small error range, in degrees
                                               100, // small error range timeout, in milliseconds
-                                              3, // large error range, in inches
+                                              3, // large error range, in degrees
                                               500, // large error range timeout, in milliseconds
                                               0 // maximum acceleration (slew)
 );
@@ -42,13 +42,13 @@ lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
 kP and kD is the most important settings, they are responsible for the majority of the movement. To tune them, we will start by disabling all other settings:
 
 ```cpp
-lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
+pluslib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               10, // derivative gain (kD)
                                               0, // anti windup
-                                              0, // small error range, in inches
+                                              0, // small error range, in degrees
                                               0, // small error range timeout, in milliseconds
-                                              0, // large error range, in inches
+                                              0, // large error range, in degrees
                                               0, // large error range timeout, in milliseconds
                                               0 // maximum acceleration (slew)
 );
@@ -85,7 +85,7 @@ All gains other than kP and kD should be disabled while tuning kI
 ```
 
 ```{note}
-steady-state error is the distance between the robot and the target after the robot stops moving
+angular steady-state error is the difference between the actual heading and target heading after the robot stops turning
 ```
 
 kI is the integral gain. It's used to correct steady-state error. This is usually used in velocity controllers and not positional controllers, but in some cases it is necessary for positional controllers.
@@ -116,7 +116,7 @@ Since there is no use case for angular acceleration limiting except in extreme s
 Here is the PID settings we copy/pasted earlier:
 
 ```cpp
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+pluslib::ControllerSettings lateral_controller(10, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               3, // derivative gain (kD)
                                               3, // anti windup
@@ -133,7 +133,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 kP and kD is the most important settings, they are responsible for the majority of the movement. To tune them, we will start by disabling all other settings:
 
 ```cpp
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+pluslib::ControllerSettings lateral_controller(10, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               3, // derivative gain (kD)
                                               0, // anti windup
@@ -153,7 +153,7 @@ To tune the PID, use this flowchart. Repeat until no amount of kD stops the robo
 When this process is finished, use the found values in the settings and restore the disabled gains:
 
 ```cpp
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+pluslib::ControllerSettings lateral_controller(10, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               3, // derivative gain (kD)
                                               3, // anti windup
@@ -256,7 +256,7 @@ The other 2 timeouts are used when the robot is close to the target. There is a 
 These exit conditions are tuned in the PID settings constructor. See the code example below: 
 
 ```cpp
-lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
+pluslib::ControllerSettings lateral_controller(10, // proportional gain (kP)
                                               0, // integral gain (kI)
                                               3, // derivative gain (kD)
                                               3, // anti windup
@@ -271,6 +271,6 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 You have now tuned the PIDs!
 
 
-## Gain scheduling (PlusLib)
+## Optional gain scheduling
 
 Once a conventional PID is tuned, you can optionally [interpolate gains across multiple lateral distances or angular turn magnitudes](../gain-scheduling.md).

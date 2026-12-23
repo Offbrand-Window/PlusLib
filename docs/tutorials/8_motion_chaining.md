@@ -1,7 +1,7 @@
 # 8 - Motion Chaining
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+These examples assume a configured `chassis`. See [Configure your PlusLib chassis](2_configuration.md) for the motor, sensor and controller setup.
 ```
 
 ## Introduction
@@ -13,7 +13,7 @@ We use motion chaining when we have a path that cannot be described with one sin
 :width: 600
 ```
 
-One might think to use pure pursuit for this path, and thats a great choice! But sometimes pure pursuit isn’t the best option. Often times creating a path via a gui and tuning it takes a lot of time. Consider you have a match in 5 minutes and you need to make a quick change to the path. What might you do then?
+A [coordinate-list path](../pluslib-motions.md#coordinate-list-pure-pursuit) is one way to go around the obstacle. Chaining is another: it lets you combine different PlusLib motions and choose when to hand off from one to the next.
 
 Perhaps you thought to use two `Chassis::moveToPose` motions like this:
 
@@ -51,7 +51,7 @@ Once the error is below `earlyExitRange`, the motion will automatically exit and
 ```cpp
 void intakeBall() {
     chassis.setPose(0, 0, 0);
-    lemlib::Pose intakeBallTarget(0, 24);
+    pluslib::Pose intakeBallTarget(0, 24);
 
     // spin intake
     intake();
@@ -124,6 +124,7 @@ And here's how you would implement that movement:
 // turn the chassis to 90 degrees, so it faces away from the goal
 chassis.swingToHeading(
     90,
+    pluslib::DriveSide::LEFT, // pivot around the left side
     500,
     {.minSpeed = 127, .earlyExitRange = 20}
     // minSpeed 127 means the chassis will move as fast
@@ -133,8 +134,7 @@ chassis.swingToHeading(
     // target angle
 );
 
-// at this point in the movement that chassis is moving at a speed of 127 and is facing away from the goal,
-// towards the target point
+// The turn can hand off early; the actual speed and heading depend on tuning and available traction.
 
 // now we can move the chassis to the desired point
 chassis.moveToPose(120, 10, 0, 1000);

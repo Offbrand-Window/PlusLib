@@ -1,8 +1,8 @@
 # PlusLib API extensions
 
-These are additions to the [main chassis API](chassis.md) from LemLib 0.5.6. Include `pluslib/api.hpp` and use namespace `pluslib`, or keep the original `lemlib` names. Both aliases refer to the same C++ classes.
+Use `pluslib::Chassis` to follow a list of waypoints or drive a signed distance. Include `"pluslib/api.hpp"` for the movement types and optional PID gain schedules below. For turns, swings and the rest of the chassis interface, see the [chassis reference](chassis.md).
 
-## Native movement calls
+## Chassis movement calls
 
 ```cpp
 void moveToPath(std::vector<PathPoint> points, int timeout,
@@ -20,7 +20,7 @@ void moveDistance(float distance, float theta, int timeout,
 
 ## Gain scheduling
 
-Use `GainPoint{setpoint, kP, kI, kD}` and choose `GainScheduleMode::ErrorMagnitude` (default) or `GainScheduleMode::MotionSetpoint`.
+Use `pluslib::GainPoint{setpoint, kP, kI, kD}` and choose `GainScheduleMode::ErrorMagnitude` (default) or `GainScheduleMode::MotionSetpoint`.
 
 Construct a `GainSchedule` with a vector/initializer-list of rows. Inspect with `valid()`, `empty()`, and `gainsAt(magnitude, fallback)`. The lookup returns `PIDGains{kP, kI, kD}`, interpolating the adjacent knots and clamping outside the table.
 
