@@ -1,16 +1,16 @@
 # PlusLib
 
-A VEX V5 differential-drive motion library for PROS, based on **LemLib v0.5.6**. PlusLib keeps the LemLib chassis, odometry, PID settings and existing autonomous calls. It adds coordinate-list pure pursuit, heading-aware pose paths, straight/locked translations and signed distance moves in inches.
+A VEX V5 differential-drive motion library for PROS, based on **LemLib v0.5.6**. PlusLib keeps the LemLib chassis, odometry, PID settings and existing autonomous calls. It adds coordinate-list pure pursuit, heading-aware pose paths, straight/locked translations and signed distance moves in inches, and optional interpolated PID gain schedules.
 
 ## Install the compiled PROS template
 
 1. Start with a V5 PROS 4.2.1 project (the tested baseline). If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c remove LemLib` in the backed-up project before applying PlusLib.
-2. Download [**PlusLib@0.1.0.zip**](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.1.0/PlusLib%400.1.0.zip) (the compiled template, *not* GitHub's source-code zip).
+2. Download [**PlusLib@0.2.0.zip**](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.0/PlusLib%400.2.0.zip) (the compiled template, *not* GitHub's source-code zip).
 3. In the PROS integrated terminal in your robot project:
 
    ```sh
-   pros c fetch "/path/to/PlusLib@0.1.0.zip"
-   pros c apply PlusLib@0.1.0
+   pros c fetch "/path/to/PlusLib@0.2.0.zip"
+   pros c apply PlusLib@0.2.0
    pros make
    ```
 
@@ -22,7 +22,7 @@ Instead of manually downloading/fetching the zip, users of the public release ca
 
 ```sh
 pros c add-depot PlusLib https://raw.githubusercontent.com/Offbrand-Window/PlusLib/refs/heads/main/depot/stable.json
-pros c apply PlusLib@0.1.0
+pros c apply PlusLib@0.2.0
 ```
 
 ## Example
@@ -60,6 +60,38 @@ The legacy asset form `follow(path, lookahead, timeout, forwards, async, heading
 For point/pose/path commands the default is unlocked. Set `.headingLock = true` **or** pass the trailing `true` after `async`. For `moveDistance`, explicitly pass trailing `false` and leave `.headingLock` false to opt out. In a locked segment, unequal wheel effort corrects **heading**, not cross-track displacement. A sideways shove may leave the target unreachable until timeout.
 
 The start position is captured when the queued motion begins. Paths own their input, including an inline waypoint list passed to an async call. The chassis, drivetrain, and hardware objects must still outlive every accepted async motion. Path options include `forwards`, `maxSpeed`, `minSpeed`, `earlyExitRange` (inches), and `lookahead` (inches, default 7.5). Zero `minSpeed` favors settling; a nonzero minimum with an early-exit range trades endpoint precision for chaining. Set real timeouts and tune both angular and lateral controllers first. See [host tests and field-validation procedure](tests/host/README.md).
+
+## New in 0.2.0: native PID gain scheduling
+
+Tune several distances (inches) or turns (degrees) instead of one compromise PID. The library linearly interpolates P, I and D across any number of adjacent setpoints, and clamps beyond the table's ends. `MotionSetpoint` holds the selected gains for a motion phase; `ErrorMagnitude` (default) continuously selects gains by absolute error. Negative/reverse errors remain signed for PID control.
+
+```cpp
+// Example gains for syntax only. Replace them with YOUR measured gains.
+pluslib::GainSchedule distanceGains(
+    {
+        {0, 6.0f, 0, 3.0f},
+        {6, 7.0f, 0, 3.0f},
+        {12, 8.0f, 0, 4.0f},
+        {24, 9.0f, 0, 4.4f},
+        {36, 10.0f, 0, 4.5f},
+        {48, 10.5f, 0, 5.0f},
+        {72, 11.0f, 0, 5.5f}
+    },
+    pluslib::GainScheduleMode::MotionSetpoint
+);
+
+pluslib::ControllerSettings lateral(
+    8, 0, 4, 3, 0.5f, 100, 1.5f, 250, 8, distanceGains
+);
+// Supply your angular ControllerSettings (optionally with its own degree schedule)
+// and existing drivetrain and sensors to the chassis constructor.
+```
+
+A 30-inch setpoint interpolates halfway between the 24- and 36-inch rows, producing P = 9.5, I = 0 and D = 4.45. The original P/I/D constructor arguments are used when a schedule is absent or invalid. Existing unscheduled programs retain the original PID behavior. Read the [complete gain-scheduling tutorial](docs/gain-scheduling.md) for more rows, choosing the operating mode, standalone PID use, angular schedules, validation, integral behavior, and a practical field-tuning checklist. This version changes public classes: update the compiled template and rebuild all consumer code rather than mixing old binary objects with new headers.
+
+## Documentation
+
+Start with the [PlusLib documentation site](https://offbrand-window.github.io/PlusLib/) or the [source documentation home](docs/index.md). It includes the original LemLib tutorials and API reference, plus [PlusLib's coordinate paths, pose paths, heading lock and distance guide](docs/pluslib-motions.md), the [gain-scheduling guide](docs/gain-scheduling.md), and a [quick API reference for the new methods](docs/api/pluslib.md).
 
 ## Build the library from source
 

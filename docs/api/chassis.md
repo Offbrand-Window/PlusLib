@@ -6,6 +6,8 @@
 :members:
 ```
 
+For quick examples and signatures of new types/calls, see [PlusLib API extensions](pluslib.md).
+
 ## Movement Options
 
 ```{doxygenstruct} lemlib::TurnToPointParams

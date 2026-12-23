@@ -63,7 +63,10 @@ bool lemlib::Chassis::runCoordinatePursuit(const std::vector<PathPoint>& points,
                                       : 0.25f;
     lateralSmallExit.reset();
     lateralLargeExit.reset();
-    lateralPID.reset();
+    // Latch total planned travel for a motion-setpoint schedule (inches).
+    // The route includes the actual starting pose, not just input knots.
+    // Error-magnitude schedules still select gains from each remaining error.
+    lateralPID.reset(route.length());
     angularPID.reset();
     XY last {initial.x, initial.y};
     float lastV = 0, lastTurn = 0;
@@ -97,12 +100,16 @@ bool lemlib::Chassis::runCoordinatePursuit(const std::vector<PathPoint>& points,
         // Realign before translating, with hysteresis to avoid hunting at the boundary.
         if (aligned && std::fabs(error) > 1.48f) {
             aligned = false;
-            angularPID.reset();
+            // This pivot is a separate angular control phase; use its initial
+            // turn magnitude (degrees) for a motion-setpoint schedule.
+            angularPID.reset(radToDeg(error));
             lastTurn = 0;
         }
         if (!aligned && std::fabs(error) < 0.78f) {
             aligned = true;
-            lateralPID.reset();
+            // Clear accumulated PID state after stopping for alignment, but
+            // keep the same lateral motion-setpoint anchor through this route.
+            lateralPID.reset(route.length());
             lastV = 0;
         }
         float left = 0, right = 0;

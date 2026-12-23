@@ -37,7 +37,7 @@ lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
 );
 ```
 
-### kP and kD
+### Angular kP and kD
 
 kP and kD is the most important settings, they are responsible for the majority of the movement. To tune them, we will start by disabling all other settings:
 
@@ -70,7 +70,7 @@ To tune the PID, use this flowchart. Repeat until no amount of kD stops the robo
 ```{image} ../assets/4_pid_tuning/pd_tuning_flowchart.png
 ```
 
-### kI and Anti-Windup Range
+### Angular kI and Anti-Windup Range
 
 ```{caution}
 kI should only be used as a last resort, when kP and kD can't be tuned to a satisfactory degree, which is rare
@@ -99,7 +99,7 @@ Now that we have the anti-windup range, we need to tune kI. Repeat the procedure
 
 When the procedure has been completed, enter your new kI gain.
 
-### Slew
+### Angular Slew
 
 ```{caution}
 It is extremely rare that angular acceleration needs to be limited. Skip this section unless you know what you are doing
@@ -128,7 +128,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 );
 ```
 
-### kP and kD
+### Lateral kP and kD
 
 kP and kD is the most important settings, they are responsible for the majority of the movement. To tune them, we will start by disabling all other settings:
 
@@ -165,7 +165,7 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 );
 ```
 
-### kI and Anti-Windup Range
+### Lateral kI and Anti-Windup Range
 
 ```{caution}
 kI should only be used as a last resort, when kP and kD can't be tuned to a satisfactory degree, which is rare
@@ -194,7 +194,7 @@ Now that we have the anti-windup range, we need to tune kI. Repeat the procedure
 
 When the procedure has been completed, enter your new kI gain.
 
-### Slew
+### Lateral Slew
 
 ```{note}
 Tuning slew is optional. It's generally only used when using IMEs for tracking or when a robot tips easily
@@ -269,3 +269,8 @@ lemlib::ControllerSettings lateral_controller(10, // proportional gain (kP)
 ```
 
 You have now tuned the PIDs!
+
+
+## Gain scheduling (PlusLib)
+
+Once a conventional PID is tuned, you can optionally [interpolate gains across multiple lateral distances or angular turn magnitudes](../gain-scheduling.md).

@@ -6,9 +6,14 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = 'LemLib'
-copyright = '2024, Liam Teale'
-author = 'Liam Teale'
+project = 'PlusLib'
+copyright = '2024, Liam Teale and LemLib contributors; PlusLib contributors'
+author = 'PlusLib contributors, based on LemLib by Liam Teale and contributors'
+
+from pathlib import Path
+import re
+release = re.search(r'^VERSION:=(\S+)', (Path(__file__).resolve().parents[1] / 'Makefile').read_text(), re.MULTILINE).group(1)
+version = release
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -21,8 +26,9 @@ extensions = [
     'sphinx.ext.todo',
 ]
 
-templates_path = ['_templates']
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
+templates_path = []
+autosectionlabel_prefix_document = True
+exclude_patterns = ['_build', 'xml', 'html', 'latex', 'Thumbs.db', '.DS_Store']
 
 
 
@@ -32,8 +38,8 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 html_theme = "furo"
 
 html_theme_options = {
-    "source_repository": "https://github.com/lemlib/lemlib/",
-    "source_branch": "master",
+    "source_repository": "https://github.com/Offbrand-Window/PlusLib/",
+    "source_branch": "main",
     "source_directory": "docs/",
 
     "light_css_variables": {
@@ -48,16 +54,11 @@ html_theme_options = {
     },
 }
 
-html_static_path = ['_static']
+html_static_path = []
+html_baseurl = 'https://offbrand-window.github.io/PlusLib/'
 
 
 breathe_projects = {"LemLib": "xml/"}
-
-breathe_projects_source = {
-    "LemLib" : (
-        "../", ["include/lemlib", "include/lemlib/chassis"]
-    )
-}
 
 breathe_default_project = "LemLib"
 
@@ -77,14 +78,3 @@ myst_enable_extensions = [
     "substitution",
     "tasklist",
 ]
-
-
-
-# Run doxygen for the readthedocs build
-
-import subprocess, os
-
-read_the_docs_build = os.environ.get('READTHEDOCS', None) == 'True'
-
-if read_the_docs_build:
-     subprocess.call('cd ../doxygen; doxygen', shell=True)

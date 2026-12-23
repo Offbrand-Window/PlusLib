@@ -166,7 +166,7 @@ In order to contribute to LemLib, you will need to [fork](https://help.github.co
 We use a combination of [Doxygen](http://www.doxygen.nl/), [Breathe](https://www.breathe-doc.org/), and [Sphinx](https://www.sphinx-doc.org/en/master/) to generate our documentation. The documentation is hosted on [Read The Docs](https://docs.readthedocs.io/en/stable/), which gives us both free hosting, and automatic versioning of the documentation. It automatically deploys after every commit.
 
 You can improve the documentation by:
-- Editing the [README](../README.md)
+- Editing the [PlusLib README](https://github.com/Offbrand-Window/PlusLib#readme)
 - Adding/Editing comments in the source code
 - Editing the [Doxygen configuration file](https://github.com/LemLib/LemLib/blob/master/docs/Doxyfile)
 - Adding/Editing [Tutorials](https://github.com/LemLib/LemLib/tree/master/docs/tutorials)

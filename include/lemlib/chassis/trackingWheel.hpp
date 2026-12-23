@@ -149,6 +149,7 @@ class TrackingWheel {
          *         pros::delay(10);
          *     }
          * }
+         * @endcode
          */
         float getDistanceTraveled();
         /**

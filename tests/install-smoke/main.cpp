@@ -16,6 +16,21 @@ void autonomous() {
     auto* ptr = chassisUnderTest;
     if (ptr == nullptr) return;
     auto& c = *ptr;
+    const pluslib::GainSchedule distanceTable({{0, 8, 0, 4}, {12, 9, 0, 4}, {24, 10, 0, 5}},
+                                              pluslib::GainScheduleMode::MotionSetpoint);
+    const pluslib::GainSchedule angleTable({{0, 2, 0, 4}, {90, 3, 0, 5}},
+                                           pluslib::GainScheduleMode::ErrorMagnitude);
+    // Both the original fixed and extended scheduled settings compile.
+    pluslib::ControllerSettings linear(8, 0, 4, 3, .5f, 100, 1.5f, 250, 8, distanceTable);
+    pluslib::ControllerSettings original(2, 0, 4, 3, 1, 100, 3, 250, 8);
+    pluslib::PID standalone(8, 0, 4, 3, true, linear.gainSchedule);
+    standalone.reset(18);
+    standalone.setMotionSetpoint(12);
+    volatile float command = standalone.update(6);
+    const auto gains = standalone.getGainSchedule().gainsAt(18);
+    if (command == gains.kP) standalone.reset();
+    c.lateralPID.setGainSchedule(distanceTable);
+    c.angularPID.setGainSchedule(angleTable);
     c.moveToPoint(0, 12, 1000);
     c.moveToPose(4, 24, 15, 1200, {}, false);
     c.moveToPoint(4, 36, 1500, {.maxSpeed = 60, .headingLock = true}, false);

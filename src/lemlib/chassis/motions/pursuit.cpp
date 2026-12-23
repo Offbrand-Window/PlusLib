@@ -199,6 +199,10 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
         Pose lookaheadPose(0, 0, 0);
         Pose lastLookahead = pathPoints.at(0);
         lastLookahead.theta = 0;
+        // Traditional asset pursuit uses its authored velocity profile and
+        // geometric curvature directly, not lateral or angular PID feedback.
+        // PID gain schedules apply to the heading-locked path above or to
+        // moveToPath/moveToPosePath rather than changing these authored speeds.
         float curvature;
         float targetVel;
         int closestPoint;

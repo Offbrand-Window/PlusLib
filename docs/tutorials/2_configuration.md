@@ -82,7 +82,7 @@ Track width is the distance between the left side and right sides of the drivetr
 
 Record the track width, we'll need it soon.
 
-### Wheel Diameter
+### Drivetrain Wheel Diameter
 
 This one should be self-explanatory. It's the diameter of the wheels on your drivetrain. The diameter on the wheels are actually slightly different than the diameter advertised by Vex (and, as is typical of Vex, this is not documented anywhere). For that reason, LemLib includes constants for all the different wheels, as follows:
 
@@ -158,13 +158,13 @@ Tracking wheels are independent wheels that have an encoder attached to them. Se
 
 LemLib can work on any tracking setup, but some setups perform much better than others. See the table below:
 
-###### Heading Tracking:
+#### Heading Tracking
 
 | Recommended | Acceptable                  | Not Recommended   |
 | ----------- | --------------------------- | ----------------- |
 | 1x IMU      | 2x parallel tracking wheels | IMEs              |
 
-###### Lateral Position Tracking
+#### Lateral Position Tracking
 
 There are more possible configs for lateral position tracking. Let's start with the recommended vertical tracking:
 
@@ -272,21 +272,21 @@ In the diagram, there are 3 tracking wheels: one vertical tracking wheel on the 
 
 The offset of a tracking wheel can be positive or negative, depending on whether its a vertical or horizontal wheel and where it is relative to the tracking center. See the tables below:
 
-###### Vertical Tracking Wheel
+##### Vertical Tracking Wheel
 
 | Position | Sign |
 | -------- | ---- |
 | Left     | -    |
 | Right    | +    |
 
-###### Horizontal Tracking Wheel
+##### Horizontal Tracking Wheel
 
 | Position | Sign |
 | -------- | ---- |
 | Back     | -    |
 | Front    | +    |
 
-#### Wheel Diameter
+#### Tracking Wheel Diameter
 
 As said previously, the marketed diameter of wheels do not match their actual diameter. See the "Wheel Diameter" section in the "Drivetrain" tutorial for more info.
 
@@ -294,7 +294,7 @@ As said previously, the marketed diameter of wheels do not match their actual di
 
 Users may wish to gear their tracking wheels. Contrary to what you'd expect, its not done to increase the precision of the sensor. Instead, tracking wheels may be geared to make them thinner. The gear ratio is equal to the teeth of the driven gear divided by the teeth of the driving gear. If you don't gear the tracking wheel, set the gear ratio to 1.
 
-#### Config
+#### Tracking Wheel Config
 
 Now that we know all the properties of the tracking wheel, we can initialize our tracking wheels in code:
 
@@ -309,7 +309,7 @@ lemlib::TrackingWheel horizontal_tracking_wheel(&horizontal_encoder, lemlib::Omn
 lemlib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, lemlib::Omniwheel::NEW_275, -2.5);
 ```
 
-### Config
+### Odometry Config
 
 Now that we have configured all the sensors we need for 
 

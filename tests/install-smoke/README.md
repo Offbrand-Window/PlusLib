@@ -10,11 +10,11 @@ work="$(mktemp -d)"
 mkdir -p "$work/home"
 export HOME="$work/home"
 pros c new-project "$work/robot" v5 4.2.1 --no-default-libs
-pros c fetch "$root/PlusLib@0.1.0.zip"
+pros c fetch "$root/PlusLib@0.2.0.zip"
 cd "$work/robot"
-pros c apply PlusLib@0.1.0
+pros c apply PlusLib@0.2.0
 cp "$root/tests/install-smoke/main.cpp" src/main.cpp
 pros make
 ```
 
-This intentionally links real calls to the coordinate, pose, signed-distance, locked translation and asset-follow APIs. The fixture does not create motors or command a physical robot and does not need to be uploaded. Run from a new temporary folder per build to avoid reusing a cached template with the same version.
+This intentionally links real calls to the coordinate, pose, signed-distance, locked translation, asset-follow, and gain-scheduling APIs. The fixture does not create motors or command a physical robot and does not need to be uploaded. Run from a new temporary folder per build to avoid reusing a cached template with the same version.

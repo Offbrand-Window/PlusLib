@@ -4,6 +4,7 @@
 #include "lemlib/chassis/odom.hpp"
 #include "lemlib/util.hpp"
 #include <stdexcept>
+#include <bit>
 #include <exception>
 #include <iostream>
 #include <thread>
@@ -87,6 +88,8 @@ int main(){
  run("legacy point call",[&]{reset();c.moveToPoint(0,24,3000,{},false);arrived(0,24,3000);});
 #ifndef PLUSLIB_BASELINE_ONLY
 #include "locked_sweep.inc"
+#include "gain_motion_anchors.inc"
+#include "path_schedule.inc"
  run("coordinate sweep and waypoint order",[&]{
    reset(0,0,0,82); c.moveToPath({{0,0},{0,18},{14,31},{33,32}},5500,{.maxSpeed=82},false);
    arrived(33,32,5500);require(nearest(0,18)<4 && nearest(14,31)<4,"missed intermediate points");
@@ -219,6 +222,7 @@ int main(){
    c.cancelAllMotions();drained();require(err(0,0)<0.6,"cancelAll left queued work");
    c.moveToPath({{0,9}},2000,{},false);arrived(0,9,2200);
  });
+#include "gain_checks.inc"
 #endif
  std::cout<<passed<<" passed, "<<failed<<" failed\n";return failed?1:0;
 }

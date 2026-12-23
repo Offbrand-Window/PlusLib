@@ -53,7 +53,8 @@ bool lemlib::Chassis::runStraightSegment(float x, float y, float heading, int ti
     }
     const float dx0 = x - previous.x, dy0 = y - previous.y;
     const float direction = dx0 * ux + dy0 * uy < 0 ? -1.0f : 1.0f;
-    const bool atPoint = std::hypot(dx0, dy0) <= 1e-4f;
+    const float initialDistance = std::hypot(dx0, dy0);
+    const bool atPoint = initialDistance <= 1e-4f;
     enum class Phase { Align, Drive, FinalTurn };
     Phase phase = (atPoint || turnOnly) ? Phase::FinalTurn : Phase::Align;
     if (phase == Phase::FinalTurn && !finalHeading) {
@@ -62,7 +63,7 @@ bool lemlib::Chassis::runStraightSegment(float x, float y, float heading, int ti
     }
     bool success = false;
     float previousTurn = 0, previousLinear = 0;
-    lateralPID.reset();
+    lateralPID.reset(initialDistance);
     angularPID.reset();
     lateralLargeExit.reset();
     lateralSmallExit.reset();
@@ -84,13 +85,18 @@ bool lemlib::Chassis::runStraightSegment(float x, float y, float heading, int ti
             }
         } else if (phase == Phase::Align && std::fabs(error) <= alignTolerance) {
             phase = Phase::Drive;
-            angularPID.reset();
+            // MotionSetpoint heading-hold targets zero heading deviation. Do
+            // not keep the pre-align turn gains while driving along the line.
+            angularPID.reset(0);
             previousTurn = 0;
         } else if (phase == Phase::Drive && std::fabs(error) > 12.0f) {
             // Large disturbances are handled in place, not with an uncontrolled arc.
             phase = Phase::Align;
             previousLinear = 0;
-            lateralPID.reset();
+            // Reacquire the requested heading without changing the leg
+            // distance schedule or carrying integral windup across the stop.
+            angularPID.setMotionSetpoint(error);
+            lateralPID.reset(initialDistance);
             lateralLargeExit.reset();
             lateralSmallExit.reset();
         }

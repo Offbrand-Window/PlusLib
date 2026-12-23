@@ -30,3 +30,8 @@ with tempfile.TemporaryDirectory(prefix="pluslib-motion-test-") as d:
         cmd += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
     subprocess.run([*cmd,*map(str,units),str(here/"motion_checks.cpp"),"-o",str(exe)],cwd=root,check=True)
     subprocess.run([str(exe)],cwd=root,check=True,timeout=30)
+    if not os.environ.get("PLUSLIB_BASELINE_ONLY"):
+        # Separate process so the allocation counter cannot affect worker threads.
+        stress = build / "pid_schedule_stress"
+        subprocess.run([*cmd,str(src/"pid.cpp"),str(here/"pid_schedule_stress.cpp"),"-o",str(stress)],cwd=root,check=True)
+        subprocess.run([str(stress)],cwd=root,check=True,timeout=30)

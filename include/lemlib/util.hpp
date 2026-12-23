@@ -98,7 +98,7 @@ float angleError(float target, float position, bool radians = true,
 /**
  * @brief Return the sign of a number
  *
- * @param x the number to get the sign of
+ * @param value the number to get the sign of
  * @return int - -1 if negative, 1 if positive
  *
  * @b Example

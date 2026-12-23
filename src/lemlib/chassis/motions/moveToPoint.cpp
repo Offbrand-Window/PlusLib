@@ -24,7 +24,6 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
 void lemlib::Chassis::runPointMotion(float x, float y, int timeout, MoveToPointParams params) {
     params.earlyExitRange = std::fabs(params.earlyExitRange);
     // reset PIDs and exit conditions
-    lateralPID.reset();
     lateralLargeExit.reset();
     lateralSmallExit.reset();
     angularPID.reset();
@@ -42,6 +41,8 @@ void lemlib::Chassis::runPointMotion(float x, float y, int timeout, MoveToPointP
     // calculate target pose in standard form
     Pose target(x, y);
     target.theta = lastPose.angle(target);
+    // Select MotionSetpoint gains using the full initial physical distance, not its heading projection.
+    lateralPID.reset(lastPose.distance(target));
 
     // main loop
     while (!timer.isDone() && ((!lateralSmallExit.getExit() && !lateralLargeExit.getExit()) || !close) &&

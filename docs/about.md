@@ -1,4 +1,8 @@
-# About
+# About PlusLib
+
+PlusLib is an independent fork of [LemLib 0.5.6](https://github.com/LemLib/LemLib/tree/v0.5.6). Original code and documentation remain MIT-licensed with credit to Liam Teale and the upstream contributors. PlusLib adds native waypoint APIs, heading-locked motion and optional PID gain scheduling. It is not an official PROS or LemLib release.
+
+The following upstream history and project goals are preserved for context.
 
 LemLib is a library for autonomous motion. It's 100% open-source, and is written for the community, by the community.
 

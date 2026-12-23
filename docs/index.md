@@ -1,8 +1,8 @@
-# Documentation Home
+# PlusLib Documentation
 
-Welcome to the documentation for LemLib! This site contains everything you'd need to use to use or contribute to LemLib.
+PlusLib is an independent MIT-licensed fork of LemLib 0.5.6 for VEX V5 autonomous motion. It preserves the original documentation and API conventions and adds native coordinate-list pure pursuit, pose-aware paths, heading lock, signed distance drives and optional PID gain scheduling.
 
-If you're new to LemLib, and are looking for an introduction, check out the introductory [tutorials](./tutorials/1_getting_started.md).
+Start with [installation](./download.md) and the introductory [tutorials](./tutorials/1_getting_started.md). Existing LemLib examples and names remain supported.
 
 If you already know what you're doing, and just need a specific piece of information, check out the [API reference](./api/index.md).
 
@@ -22,9 +22,17 @@ self
 
 
 ```{toctree}
+:maxdepth: 2
+:caption: PlusLib extensions
+
+./pluslib-motions
+./gain-scheduling
+```
+
+```{toctree}
 :hidden:
 :maxdepth: 2
-:caption: Tutorials
+:caption: Upstream tutorials
 
 ./tutorials/1_getting_started.md
 ./tutorials/2_configuration.md

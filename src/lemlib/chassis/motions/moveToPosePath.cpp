@@ -153,6 +153,9 @@ void lemlib::Chassis::moveToPosePath(std::vector<Pose> poses, int timeout, MoveT
                 leg.minSpeed = 0;
                 leg.earlyExitRange = 0;
             }
+            // Each continuous curved run uses arc-length lateral scheduling;
+            // duplicate-position pivots and terminal turns pick their own angular
+            // motion setpoints inside the shared straight-segment controller.
             if (!run.points.empty() && !runCoordinatePursuit(run.points, left, leg, state)) return;
             left = remaining();
             const Pose p = getPose();

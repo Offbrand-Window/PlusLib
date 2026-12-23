@@ -1,5 +1,6 @@
-breathe
-myst-parser
-furo
-sphinx-copybutton
-linkify-it-py
+Sphinx==9.2.0
+breathe==5.1.0
+myst-parser==5.2.1
+furo==2025.12.19
+sphinx-copybutton==0.5.2
+linkify-it-py==2.2.3

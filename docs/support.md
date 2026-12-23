@@ -1,4 +1,7 @@
-# Support
+# PlusLib support
+
+For issues with PlusLib or its extensions, report them at [PlusLib GitHub Issues](https://github.com/Offbrand-Window/PlusLib/issues). Include the installed version, a minimal reproducible example, drivetrain configuration and whether the issue also occurs with conventional fixed PID gains. For issues specific to the original project, the upstream resources below may be useful. The original LemLib community does not maintain this fork.
+
 
 If you love LemLib, and want to give back to the community, there are many ways to do so.
 

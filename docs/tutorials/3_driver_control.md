@@ -79,7 +79,7 @@ void opcontrol() {
 
 ### Throttle/Steer priority
 
-```{info}
+```{note}
 This section is optional and is not needed to control the robot
 ```
 
@@ -164,11 +164,11 @@ There is no right answer to this question. The driver should use whichever contr
 
 ## Input Scaling
 
-```{info}
+```{note}
 This section is optional and is not needed to control the robot
 ```
 
-```{info}
+```{note}
 Tank control only uses the throttle curve, it does not use the steer curve
 ```
 

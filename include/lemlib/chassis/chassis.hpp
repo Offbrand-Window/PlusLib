@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 #include "pros/rtos.hpp"
 #include "pros/imu.hpp"
@@ -70,7 +71,7 @@ class ControllerSettings {
          * @param kP proportional gain
          * @param kI integral gain
          * @param kD derivative gain
-         * @param antiWindup integral anti windup range. If error is within this range, integral is set to 0
+         * @param windupRange integral anti-windup range. Integral is reset when absolute error exceeds this range.
          * @param smallError range of error at which the chassis controller will exit if the error is within this range
          * for an amount of time determined by smallErrorTimeout
          * @param smallErrorTimeout the time the chassis controller will wait before exiting if error is within a
@@ -80,6 +81,8 @@ class ControllerSettings {
          * @param largeErrorTimeout the time the chassis controller will wait before exiting if error is within a
          * certain range determined by largeError
          * @param slew maximum acceleration
+         * @param gainSchedule optional PID gain table; lateral setpoints in inches, angular in degrees.
+         * An empty or invalid schedule retains the fixed kP, kI and kD above.
          *
          * @b Example
          * @code {.cpp}
@@ -95,7 +98,7 @@ class ControllerSettings {
          * @endcode
          */
         ControllerSettings(float kP, float kI, float kD, float windupRange, float smallError, float smallErrorTimeout,
-                           float largeError, float largeErrorTimeout, float slew)
+                           float largeError, float largeErrorTimeout, float slew, GainSchedule gainSchedule = {})
             : kP(kP),
               kI(kI),
               kD(kD),
@@ -104,7 +107,8 @@ class ControllerSettings {
               smallErrorTimeout(smallErrorTimeout),
               largeError(largeError),
               largeErrorTimeout(largeErrorTimeout),
-              slew(slew) {}
+              slew(slew),
+              gainSchedule(std::move(gainSchedule)) {}
 
         float kP;
         float kI;
@@ -115,6 +119,7 @@ class ControllerSettings {
         float largeError;
         float largeErrorTimeout;
         float slew;
+        GainSchedule gainSchedule;
 };
 
 /**
@@ -197,7 +202,7 @@ struct TurnToPointParams {
         AngularDirection direction = AngularDirection::AUTO;
         /** the maximum speed the robot can turn at. Value between 0-127. 127 by default */
         int maxSpeed = 127;
-        /** the minimum speed the robot can turn at. If set to a non-zero value, the `it conditions will switch to less
+        /** the minimum speed the robot can turn at. If set to a non-zero value, the exit conditions will switch to less
          * accurate but smoother ones. Value between 0-127. 0 by default */
         int minSpeed = 0;
         /** angle between the robot and target point where the movement will exit. Only has an effect if minSpeed is
@@ -218,7 +223,7 @@ struct TurnToHeadingParams {
         AngularDirection direction = AngularDirection::AUTO;
         /** the maximum speed the robot can turn at. Value between 0-127. 127 by default */
         int maxSpeed = 127;
-        /** the minimum speed the robot can turn at. If set to a non-zero value, the `it conditions will switch to less
+        /** the minimum speed the robot can turn at. If set to a non-zero value, the exit conditions will switch to less
          * accurate but smoother ones. Value between 0-127. 0 by default */
         int minSpeed = 0;
         /** angle between the robot and target point where the movement will exit. Only has an effect if minSpeed is
@@ -438,6 +443,7 @@ class Chassis {
          * @brief Get the pose of the chassis
          *
          * @param radians whether theta should be in radians (true) or degrees (false). false by default
+         * @param standardPos use counterclockwise mathematical heading from +X instead of field heading from +Y
          * @return Pose
          *
          * @b Example
@@ -659,6 +665,7 @@ class Chassis {
          * @param timeout longest time the robot can spend moving
          * @param params struct to simulate named parameters
          * @param async whether the function should be run asynchronously. true by default
+         * @param heading_lock Use straight heading-locked translation; finish with an in-place pivot to theta.
          *
          * @b Example
          * @code {.cpp}
@@ -691,6 +698,7 @@ class Chassis {
          * @param timeout longest time the robot can spend moving
          * @param params struct to simulate named parameters
          * @param async whether the function should be run asynchronously. true by default
+         * @param heading_lock Use straight heading-locked translation; align to the target bearing before translating.
          *
          * @b Example
          * @code {.cpp}
@@ -716,6 +724,8 @@ class Chassis {
          * @brief Follow a field-coordinate waypoint list using geometric pure pursuit.
          * @param points field points (inches); the robot's start is implicit
          * @param timeout one overall motion time budget in milliseconds
+         * @param params pursuit lookahead, speed, direction, exit and heading-lock options
+         * @param async queue and return immediately when true; wait for completion when false
          * @param heading_lock use straight legs with stationary corner turns, rather than pursuit
          * @note Path data is owned by the motion, including when async is true.
          */
@@ -725,6 +735,11 @@ class Chassis {
          * @brief Follow a smooth path whose waypoint headings constrain the path tangents.
          * Headings use LemLib's field convention: clockwise degrees from +Y.
          * In locked mode the chassis stops to turn rather than curving through waypoints.
+         * @param poses ordered field coordinates in inches with body headings in degrees
+         * @param timeout total time budget in milliseconds across the complete path
+         * @param params path direction, lookahead, speed, exit and lock options
+         * @param async queue and return immediately when true; wait when false
+         * @param heading_lock request straight legs with stationary pivots
          */
         void moveToPosePath(std::vector<Pose> poses, int timeout, MoveToPosePathParams params = {}, bool async = true,
                             bool heading_lock = false);
@@ -732,6 +747,12 @@ class Chassis {
          * @brief Translate a signed distance (inches) along a field heading (degrees).
          * The origin is measured when this motion starts, not when it is queued.
          * Negative distance or forwards=false selects reverse. Straight-line lock defaults on.
+         * @param distance signed distance in inches
+         * @param theta field heading in clockwise degrees from +Y
+         * @param timeout total time budget in milliseconds
+         * @param params translation direction, speed, exit and lock options
+         * @param async queue and return immediately when true; wait when false
+         * @param heading_lock maintain a fixed body heading during straight translation
          */
         void moveDistance(float distance, float theta, int timeout, MoveDistanceParams params = {}, bool async = true,
                           bool heading_lock = true);

@@ -28,7 +28,6 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
         }
 
         // reset PIDs and exit conditions
-        lateralPID.reset();
         lateralLargeExit.reset();
         lateralSmallExit.reset();
         angularPID.reset();
@@ -44,6 +43,9 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
 
         // initialize vars used between iterations
         Pose lastPose = getPose();
+        // Use endpoint distance, independent of lead/carrot projection. The angular
+        // controller latches its first actual steering error in MotionSetpoint mode.
+        lateralPID.reset(lastPose.distance(target));
         distTraveled = 0;
         Timer timer(timeout);
         bool close = false;

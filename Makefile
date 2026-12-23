@@ -28,7 +28,7 @@ EXCLUDE_COLD_LIBRARIES:=
 # Set this to 1 to add additional rules to compile your project as a PROS library template
 IS_LIBRARY:=1
 LIBNAME:=PlusLib
-VERSION:=0.1.0
+VERSION:=0.2.0
 # PROS 4.2.x + ARM hard-float V5 ABI (4.2.1 is the source baseline).
 CREATE_TEMPLATE_FLAGS += --kernels ">=4.2.1,<4.3.0"
 
