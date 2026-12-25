@@ -1,6 +1,6 @@
 # Annotated main.cpp
 
-Use this file to learn how a V5 PROS project fits together: hardware declarations feed a chassis, a chassis runs one motion at a time, and PID settings determine how the robot responds. The comments explain which values come from your robot and which settings you can leave at their defaults. This is a practice reference, not a competition program.
+This is a complete, annotated `main.cpp` organized like a V5 PROS project. Hardware and chassis configuration come first, followed by separate practice motion functions, driver-control examples and the PROS callbacks. Comments show which values to replace and why. This is a practice reference, not a competition program.
 
 {download}`Download main.cpp <examples/main.cpp>` · [View the source on GitHub](https://github.com/Offbrand-Window/PlusLib/blob/main/docs/examples/main.cpp)
 
@@ -19,12 +19,26 @@ Use this file to learn how a V5 PROS project fits together: hardware declaration
 
 ## Read the file in this order
 
-| Start with | What to learn |
+| Section in the file | What to learn |
 | --- | --- |
-| Hardware and odometry | A smart port identifies a device; a wheel diameter, gear ratio and sensor offset describe what its reading means. Follow [chassis configuration](./tutorials/2_configuration.md) for measurement and sign conventions. |
-| Controllers | Start with fixed lateral and angular gains. Read [PID tuning](./tutorials/4_pid_tuning.md) before adding [gain scheduling](./gain-scheduling.md). The numbers in the example are not tuned for your robot. |
-| Motion examples | A point gives a destination, a pose adds a heading, and a distance is relative to the starting position. See [paths, heading lock and distance](./pluslib-motions.md) for the tradeoffs. Distances are in inches and motion timeouts in milliseconds. |
-| PROS callbacks and testing | Read when each function runs and which calls can command the motors. Use a spare practice slot and a clear area for supervised tests. Try one short movement at low speed before considering a path. |
+| PRACTICE SETTINGS | Choose your exercise and enable hardware only after configuring it. Leave motion disabled until you have checked odometry. |
+| ROBOT CONFIGURATION | `RobotHardware` contains the motors, controller and sensors. Motor port signs set direction; gearing determines wheel RPM. Replace every example value with your own measured configuration. |
+| CHASSIS CONFIGURATION | `ChassisConfig` defines the drivetrain, odometry, PID settings, drive curves and chassis. See [chassis configuration](./tutorials/2_configuration.md) and [fixed PID tuning](./tutorials/4_pid_tuning.md). Later, try [optional gain scheduling](./gain-scheduling.md) when different travel magnitudes need different gains. |
+| PRACTICE MOTIONS | Each motion has its own exercise function. Select one using `kTest`. See [paths, heading lock and distance](./pluslib-motions.md) for motion parameters, coordinates and units. Do not run the exercises as a competition route. |
+| STANDALONE MECHANISM PID | Calculates example PID outputs without driving a motor. A mechanism needs its own sensor, units, gains and output limits. |
+| SHARED MOTION SAFETY | Explains the common permission checks, cancellation and waiting for a motion to finish. |
+| PROS INITIALIZATION AND LIFECYCLE | Calibration, initialization and disable callbacks. The autonomous callback is deliberately empty. |
+| DRIVER CONTROL HELPERS and DRIVER CONTROL | The helper examples show alternative joystick mixes; the actual driver callback monitors the hold-to-run practice controls. |
+
+## Organize a larger practice project
+
+The download keeps all definitions in one file. That makes it easy to paste into a fresh project and build without copying other files. If your own practice project grows, you can separate hardware configuration, motion exercises and driver helpers into source files. A useful arrangement is:
+
+- `include/robot_config.hpp` and `src/robot_config.cpp`: move the hardware and chassis types plus the accessor declaration into the header, and keep the accessor implementation in the source file. Preserve lazy construction of the single `PracticeRobot` instance, only after the configuration gate. Construct motors and sensors before the chassis; all must outlive its active and queued motions.
+- `include/practice_motions.hpp` and `src/practice_motions.cpp`: put callable test-function declarations in the header and their bodies in the source file. Pass the configured chassis by reference when needed.
+- `src/main.cpp`: keep exactly one definition of each PROS callback. Keep the deliberate hardware-enable and motion-enable gates and the stop/join logic in the caller, not hidden inside a movement recipe.
+
+When moving definitions between files, use include guards or `#pragma once` in new headers. Move shared types out of the anonymous namespace into a named namespace so different source files refer to the same types. Settings read by more than one source file can use `inline constexpr` values in a configuration header rather than separate copies. A shared global needs **one** actual definition, with an `extern` declaration in its header if other files need it. Do not copy a second motor or chassis object or redefine the callbacks. Rebuild after each move. The existing generated `main.h` can remain in place.
 
 ## Complete source
 
