@@ -220,6 +220,10 @@ If a schedule is empty it is disabled. If any setpoint is negative, duplicate, o
 
 For scheduled operation the integral contribution accumulates each update using that update's kI-weighted error. A change to kI does not retroactively re-scale the whole accumulated history (setting a scheduled kI to zero does not by itself erase prior integral contribution). The usual windup range and sign-flip behavior still apply. Reset the controller when starting a fresh motion or changing schedules. Interpolation avoids hard jumps between gain rows but cannot guarantee perfectly smooth motor output; clipping, discrete derivatives, kP changes, path steering and disturbances can still produce abrupt changes. With no active schedule, PlusLib uses the fixed P, I and D gains you supplied.
 
+## Tune with PlusTune
+
+[PlusTune](https://offbrand-window.github.io/PlusTune/) can fit a robot response model from telemetry and search both fixed and gain-scheduled PID coefficients. Use its [telemetry setup guide](https://offbrand-window.github.io/PlusTune/telemetry.html) for the separate PROS practice logger and wired controller connection. The [annotated main.cpp](./example-main.md#connect-and-tune-with-plustune) explains how to apply the C++ export to the example's optional schedules. The app suggests gains from a model; it does not automatically edit your project or deploy them to the robot. Compare against measured practice runs before adopting any candidate.
+
 ## A practical VEX tuning sequence
 
 1. **Set up accurately.** Calibrate IMU and odometry, verify wheel diameters, motor directions, gear ratios and tracking geometry. Test movement in both directions with your robot in a safe open space.

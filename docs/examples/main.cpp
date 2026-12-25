@@ -40,6 +40,18 @@ pluslib::Drivetrain drivetrain(&left_motors, // left motor group
                               2 // horizontal drift: tune cornering speed and overshoot for your wheels
 );
 
+// Optional lateral gain scheduling
+// Each row is {magnitude in inches, kP, kI, kD}. These are example values,
+// not tuned gains. Use distinct, nonnegative, finite magnitudes and tune your own gains.
+// MotionSetpoint picks the gains from the initial motion/phase distance and holds them.
+// Gains interpolate linearly between rows (18 in uses kP 7.5, kI 0, kD 4.5 here).
+// Distances outside the table use the closest endpoint.
+pluslib::GainSchedule linearGainSchedule({{6, 6, 0, 3},
+                                         {12, 7, 0, 4},
+                                         {24, 8, 0, 5}},
+                                        pluslib::GainScheduleMode::MotionSetpoint
+);
+
 // Lateral motion controller
 // Controls straight-line error. These gains are robot-specific, not defaults.
 // kP acts on current error, kI on accumulated error and kD on the change in error.
@@ -52,6 +64,18 @@ pluslib::ControllerSettings linearController(12.027015, // proportional gain (kP
                                             3, // large error range, in inches
                                             500, // time continuously in the large error range, in ms
                                             0 // slew limit (0 disables acceleration limiting where supported)
+                                            // , linearGainSchedule // uncomment this entire line to use the gain schedule
+);
+
+// Optional angular gain scheduling
+// Same row format, but magnitudes are in degrees, not absolute field headings.
+// ErrorMagnitude selects gains by the absolute remaining PID error each update.
+// Change either table's mode to MotionSetpoint or ErrorMagnitude as needed.
+// Again, these gains are only examples, not tuned for the above robot.
+pluslib::GainSchedule angularGainSchedule({{0, 2, 0, 4},
+                                          {30, 2.5, 0, 5},
+                                          {90, 3, 0, 6}},
+                                         pluslib::GainScheduleMode::ErrorMagnitude
 );
 
 // Angular motion controller
@@ -65,11 +89,19 @@ pluslib::ControllerSettings angularController(3.25, // proportional gain (kP)
                                              3, // large error range, in degrees
                                              500, // time continuously in the large error range, in ms
                                              0 // slew limit (0 disables acceleration limiting where supported)
+                                             // , angularGainSchedule // uncomment this entire line to use the gain schedule
 );
 
 // The final (optional) ControllerSettings argument is a PlusLib GainSchedule.
-// Leave it out for normal fixed gains, as above. See the gain scheduling guide
-// for defining separate lateral and angular schedules.
+// Both schedules are disabled above. Uncomment the line including its leading comma
+// to enable the corresponding schedule. To remove it, comment out or delete that
+// entire line (including the comma), then delete the unused table if you want.
+// With no schedule, or an empty/invalid schedule, the first three fixed gains are used.
+//
+// PlusTune can fit a response model from practice telemetry and export candidate
+// fixed gains or C++ gain schedules. Follow its USB/logger setup separately, then
+// copy the exported gains here and validate on your own practice robot:
+// https://offbrand-window.github.io/PlusTune/
 
 // Odometry sensors
 pluslib::OdomSensors sensors(&vertical, // vertical tracking wheel
