@@ -2,7 +2,7 @@
 #include "pluslib/api.hpp" // lemlib/api.hpp and lemlib:: also work
 
 // Example main.cpp: robot configuration, chassis configuration and driver control.
-// Copy into src/main.cpp of a practice PROS project with PlusLib 0.2.0 installed.
+// Copy into src/main.cpp of a practice PROS project with PlusLib 0.2.1 installed.
 // The ports, dimensions and PID gains below are for one example robot. Change
 // them to match your own hardware and tune your own gains before uploading.
 // Back up your project first. No autonomous routine or mechanism controls are included.

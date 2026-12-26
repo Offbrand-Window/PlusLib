@@ -88,6 +88,8 @@ int main(){
  run("legacy point call",[&]{reset();c.moveToPoint(0,24,3000,{},false);arrived(0,24,3000);});
 #ifndef PLUSLIB_BASELINE_ONLY
 #include "locked_sweep.inc"
+#include "natural_single.inc"
+#include "waypoint_checks.inc"
 #include "gain_motion_anchors.inc"
 #include "path_schedule.inc"
  run("coordinate sweep and waypoint order",[&]{

@@ -37,6 +37,14 @@ void autonomous() {
     c.moveToPose(4, 48, 0, 1600, {}, false, true);
     c.moveToPath({{4, 54}, {10, 64}}, 2000, {.maxSpeed = 75, .lookahead = 6}, false);
     c.moveToPosePath({{12, 72, 0}, {24, 84, 90}}, 3000, {}, false);
+    c.moveToPath({{0, 12, {.maxSpeed = 40}}, {12, 24, {.lookahead = 5}}}, 3500, {.maxSpeed = 90}, false);
+    c.moveToPose(18, 24, pluslib::pose::natural, 3000, {}, false);
+    c.moveToPosePath({{20, 26, pluslib::pose::natural, {.forwards = false, .minSpeed = 0}},
+                      {28, 32, 90}}, 4000, {.maxSpeed = 75}, false);
+    std::vector<pluslib::PosePathPoint> overrides{{0, 10, pluslib::Pose::natural, {.headingLock = false}}};
+    c.moveToPosePath(overrides, 1000, {}, false, true);
+    std::vector<lemlib::Pose> legacy{{16, 24, 90}};
+    c.moveToPosePath(legacy, 2500, {}, false);
     c.moveDistance(12, 90, 1200, {}, false, true);
     c.moveDistance(-4, 90, 1000, {}, true, false);
     c.follow(example_txt, 6, 3000, true, false);

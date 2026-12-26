@@ -67,6 +67,12 @@ class Route {
         }
 
         void advance(XY p, float lookahead) {
+            advanceWithLookahead(p, [lookahead](std::size_t) { return lookahead; });
+        }
+
+        // A single odometry sample can traverse several short segments. Use the
+        // current segment's gate after each transition, not the old leg's gate.
+        template <typename LookaheadAt> void advanceWithLookahead(XY p, LookaheadAt lookaheadAt) {
             while (segment + 1 < nodes.size()) {
                 const auto &a = nodes[segment], &b = nodes[segment + 1];
                 const float t = project(segment, p);
@@ -76,7 +82,7 @@ class Route {
                 // The proximity gate bounds corner cutting. Strict inequality prevents an
                 // overlapping return leg from winning on a tie before reaching the cusp.
                 if (t >= 1.f || (t > 0.99f && distance(b.p, p) < 0.025f) ||
-                    (distance(b.p, p) <= lookahead && tNext > 0.f &&
+                    (distance(b.p, p) <= lookaheadAt(segment) && tNext > 0.f &&
                      distance(mix(segment + 1, tNext), p) + 1e-4f < distance(mix(segment, t), p))) {
                     s = std::max(s, b.s);
                     ++segment;

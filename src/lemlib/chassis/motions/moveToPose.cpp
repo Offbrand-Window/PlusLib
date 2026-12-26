@@ -4,10 +4,11 @@
 #include "lemlib/timer.hpp"
 #include "lemlib/util.hpp"
 #include "pros/misc.hpp"
+#include "naturalHeading.hpp"
 
 void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, MoveToPoseParams params, bool async,
                                  bool heading_lock) {
-    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(theta) || timeout <= 0 ||
+    if (!std::isfinite(x) || !std::isfinite(y) || (!std::isfinite(theta) && theta != pose::natural) || timeout <= 0 ||
         !std::isfinite(params.maxSpeed) || params.maxSpeed <= 0 || !std::isfinite(params.minSpeed) ||
         !std::isfinite(params.earlyExitRange) || !std::isfinite(params.lead) ||
         !std::isfinite(params.horizontalDrift) || params.horizontalDrift < 0)
@@ -15,9 +16,20 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
     dispatchMotion(async, [this, x, y, theta, timeout, params, heading_lock]() mutable {
         params.maxSpeed = std::min(params.maxSpeed, 127.0f);
         params.minSpeed = std::min(std::fabs(params.minSpeed), params.maxSpeed);
+        // A queued motion must use its actual starting pose, not the pose when queued.
+        const Pose start = getPose();
+        if (!std::isfinite(start.x) || !std::isfinite(start.y) || !std::isfinite(start.theta)) return;
+        float bearing = start.theta;
+        if (theta == pose::natural || heading_lock || params.headingLock) {
+            const double dx = static_cast<double>(x) - start.x, dy = static_cast<double>(y) - start.y;
+            if (theta == pose::natural && std::hypot(dx, dy) <= pluslib_detail::naturalCoincident) {
+                // No incoming direction and no next point: already at the goal, keep this heading.
+                return;
+            }
+            bearing = pluslib_detail::naturalApproachHeading(start.x, start.y, x, y, params.forwards, start.theta);
+            if (theta == pose::natural) theta = bearing;
+        }
         if (heading_lock || params.headingLock) {
-            const Pose start = getPose();
-            const float bearing = radToDeg(std::atan2(x - start.x, y - start.y)) + (params.forwards ? 0 : 180);
             MoveToPointParams line {};
             line.forwards = params.forwards;
             line.maxSpeed = params.maxSpeed;
@@ -42,7 +54,7 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
         if (params.horizontalDrift == 0) params.horizontalDrift = drivetrain.horizontalDrift;
 
         // initialize vars used between iterations
-        Pose lastPose = getPose();
+        Pose lastPose = start;
         // Use endpoint distance, independent of lead/carrot projection. The angular
         // controller latches its first actual steering error in MotionSetpoint mode.
         lateralPID.reset(lastPose.distance(target));

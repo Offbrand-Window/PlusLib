@@ -1,9 +1,11 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -339,10 +341,33 @@ struct MoveToPointParams {
         bool headingLock = false;
 };
 
-/** Field coordinates in inches; a point has no implied heading. */
+/**
+ * @brief Optional settings for the leg arriving at one waypoint.
+ * Omitted fields inherit the path-wide settings, not the previous waypoint's overrides.
+ * Explicit false and zero are values, not requests to inherit.
+ */
+struct PathParamsOverride {
+        std::optional<bool> forwards {};
+        std::optional<float> maxSpeed {};
+        std::optional<float> minSpeed {};
+        std::optional<float> earlyExitRange {};
+        std::optional<float> lookahead {};
+        std::optional<bool> headingLock {};
+};
+
+/** A field coordinate in inches and optional approach settings; no implied heading. */
 struct PathPoint {
         float x;
         float y;
+        PathParamsOverride params {};
+};
+
+/** A field pose in inches and clockwise degrees from +Y, with optional approach settings. */
+struct PosePathPoint {
+        float x;
+        float y;
+        float theta = 0; ///< Set pose::natural explicitly for a heading derived from the path.
+        PathParamsOverride params {};
 };
 
 /** Options for coordinate pure pursuit. Heading lock instead drives individual straight legs. */
@@ -661,7 +686,8 @@ class Chassis {
          *
          * @param x x location
          * @param y y location
-         * @param theta target heading in degrees.
+         * @param theta target heading in degrees, or pose::natural for the direct approach heading
+         * from the starting position. A standalone move cannot look ahead to another queued motion.
          * @param timeout longest time the robot can spend moving
          * @param params struct to simulate named parameters
          * @param async whether the function should be run asynchronously. true by default
@@ -722,7 +748,8 @@ class Chassis {
                          bool heading_lock = false);
         /**
          * @brief Follow a field-coordinate waypoint list using geometric pure pursuit.
-         * @param points field points (inches); the robot's start is implicit
+         * @param points field points (inches); the robot's start is implicit. An optional third
+         * member overrides individual path settings on the approach to that point.
          * @param timeout one overall motion time budget in milliseconds
          * @param params pursuit lookahead, speed, direction, exit and heading-lock options
          * @param async queue and return immediately when true; wait for completion when false
@@ -733,7 +760,8 @@ class Chassis {
                         bool heading_lock = false);
         /**
          * @brief Follow a smooth path whose waypoint headings constrain the path tangents.
-         * Headings use LemLib's field convention: clockwise degrees from +Y.
+         * Headings are clockwise degrees from +Y. Pass pose::natural at a waypoint to
+         * select its body heading from the path geometry rather than a fixed angle.
          * In locked mode the chassis stops to turn rather than curving through waypoints.
          * @param poses ordered field coordinates in inches with body headings in degrees
          * @param timeout total time budget in milliseconds across the complete path
@@ -743,6 +771,14 @@ class Chassis {
          */
         void moveToPosePath(std::vector<Pose> poses, int timeout, MoveToPosePathParams params = {}, bool async = true,
                             bool heading_lock = false);
+        /** @brief Use waypoint records to override individual options on each incoming leg. */
+        void moveToPosePath(std::vector<PosePathPoint> poses, int timeout, MoveToPosePathParams params = {},
+                            bool async = true, bool heading_lock = false);
+        /** @brief Inline waypoint list, e.g. {{0, 12, pose::natural, {.maxSpeed = 50}}, {12, 24, 90}}. */
+        void moveToPosePath(std::initializer_list<PosePathPoint> poses, int timeout, MoveToPosePathParams params = {},
+                            bool async = true, bool heading_lock = false) {
+            moveToPosePath(std::vector<PosePathPoint>(poses), timeout, params, async, heading_lock);
+        }
         /**
          * @brief Translate a signed distance (inches) along a field heading (degrees).
          * The origin is measured when this motion starts, not when it is queued.
@@ -992,7 +1028,7 @@ class Chassis {
         // Reserve one FIFO slot. The worker owns its arguments; blocking callers wait on their own slot.
         void dispatchMotion(bool async, std::function<void()> body);
         bool runCoordinatePursuit(const std::vector<PathPoint>& points, int timeout, MoveToPathParams params,
-                                  uint8_t compState);
+                                  uint8_t compState, std::size_t terminalLegFirst = 0);
         void runPointMotion(float x, float y, int timeout, MoveToPointParams params);
         bool runStraightSegment(float x, float y, float heading, int timeout, MoveToPointParams params,
                                 unsigned int compState, std::optional<float> finalHeading = std::nullopt,

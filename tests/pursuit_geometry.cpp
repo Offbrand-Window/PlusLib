@@ -25,6 +25,13 @@ int main() {
     for (auto p:{XY{0,0},{10,10},{10,0},{0,10},{0,0}}) assert(loop.append(p));
     loop.advance({5,5},5); assert(loop.segment==0 && loop.s<8); // first crossing, not late branch
     assert(distance(loop.carrot(5),{5,5})>4.9f);
+    // Crossing the first endpoint must not reuse its loose gate for the second corner.
+    Route changing;
+    for (auto p:{XY{0,0},{0,4},{4,4},{4,12}}) assert(changing.append(p));
+    changing.advanceWithLookahead({3,7},[](std::size_t i) { return i==0?8.f:1.f; });
+    assert(changing.segment==1);
+    changing.advanceWithLookahead({4,4},[](std::size_t) { return 1.f; });
+    assert(changing.segment==2);
     Route dense;
     for(int i=0;i<=4000;++i) assert(dense.append({0,i*0.01f}));
     dense.advance({0,4},8);

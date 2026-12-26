@@ -8,6 +8,12 @@ Use `pluslib::Chassis` to follow a list of waypoints or drive a signed distance.
 void moveToPath(std::vector<PathPoint> points, int timeout,
                 MoveToPathParams params = {}, bool async = true,
                 bool heading_lock = false);
+void moveToPosePath(std::vector<PosePathPoint> poses, int timeout,
+                    MoveToPosePathParams params = {}, bool async = true,
+                    bool heading_lock = false);
+void moveToPosePath(std::initializer_list<PosePathPoint> poses, int timeout,
+                    MoveToPosePathParams params = {}, bool async = true,
+                    bool heading_lock = false);
 void moveToPosePath(std::vector<Pose> poses, int timeout,
                     MoveToPosePathParams params = {}, bool async = true,
                     bool heading_lock = false);
@@ -16,7 +22,13 @@ void moveDistance(float distance, float theta, int timeout,
                   bool heading_lock = true);
 ```
 
-`PathPoint` is an XY field coordinate in inches. `Pose` also has theta, in compass degrees for these public path APIs. `MoveToPosePathParams` aliases `MoveToPathParams`; `MoveDistanceParams` aliases `MoveToPointParams`. `moveToPoint`, `moveToPose` and asset-based `follow` accept an optional trailing heading-lock flag. See [motion examples and behavior](../pluslib-motions.md).
+**Waypoint types:** `PathPoint{x, y, params}` and `PosePathPoint{x, y, theta, params}` use field inches; theta is in degrees clockwise from +Y. Omit `params` to use the whole-path settings. Existing braced lists and `std::vector<Pose>` continue to work. Use `std::vector<PosePathPoint>` when storing pose waypoints with overrides.
+
+`params` is a `pluslib::PathParamsOverride`. Its members, in declaration order, are `forwards` (bool), `maxSpeed`, `minSpeed`, `earlyExitRange`, `lookahead` (floats), and `headingLock` (bool). Each is a `std::optional`: an omitted field inherits its whole-path setting; an explicitly supplied field overrides that setting **only for the leg ending at this point**. The timeout and async arguments apply to the entire path and are not waypoint options.
+
+**Natural heading:** Pass `pluslib::pose::natural` (also `pluslib::Pose::natural`) as the target theta of `moveToPose` or `moveToPosePath`. The former has only its approach direction; the latter can also use the next waypoint to shape an intermediate tangent. See the [worked 45° example](../pluslib-motions.md#choose-a-natural-heading).
+
+`MoveToPosePathParams` aliases `MoveToPathParams`; `MoveDistanceParams` aliases `MoveToPointParams`. `moveToPoint`, `moveToPose` and asset-based `follow` accept an optional trailing heading-lock flag. See [motion examples and behavior](../pluslib-motions.md).
 
 ## Gain scheduling
 

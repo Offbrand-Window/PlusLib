@@ -6,7 +6,7 @@ A straightforward PlusLib starter project: robot hardware, chassis and PID confi
 
 ## Setup
 
-1. Create a separate V5 PROS practice project with kernel **4.2.1 or 4.2.2** and [install PlusLib 0.2.0](./download.md). Do not install LemLib alongside PlusLib.
+1. Create a separate V5 PROS practice project with kernel **4.2.1 or 4.2.2** and [install PlusLib 0.2.1](./download.md). Do not install LemLib alongside PlusLib.
 2. Save the example as `src/main.cpp`, replacing the starter file. Keep the project's generated `include/main.h`.
 3. Replace the motor and sensor ports, directions, dimensions, gearing and PID gains with values for your own robot. The example configuration is not a universal setup. See the [chassis configuration guide](./tutorials/2_configuration.md) for how to measure the drivetrain and tracking wheels.
 4. Run `pros make` from the project directory to compile. A successful build does not verify your wiring or tune your gains. Check your hardware before supervised testing in a clear area.

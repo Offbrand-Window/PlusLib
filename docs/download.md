@@ -2,11 +2,11 @@
 
 **Migrating from LemLib?** Back up your project, record the installed LemLib template version, and remove it with `pros c remove LemLib`. Do not install both templates in the same project: they share headers and native symbols.
 
-Download the [compiled PlusLib template](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.0/PlusLib%400.2.0.zip), not the GitHub source archive. In a V5 PROS 4.2.1 or 4.2.2 project, open the PROS integrated terminal and run:
+Download the [compiled PlusLib template](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.1/PlusLib%400.2.1.zip), not the GitHub source archive. In a V5 PROS 4.2.1 or 4.2.2 project, open the PROS integrated terminal and run:
 
 ```sh
-pros c fetch "/path/to/PlusLib@0.2.0.zip"
-pros c apply PlusLib@0.2.0
+pros c fetch "/path/to/PlusLib@0.2.1.zip"
+pros c apply PlusLib@0.2.1
 pros make
 ```
 

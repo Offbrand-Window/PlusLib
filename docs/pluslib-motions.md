@@ -33,6 +33,26 @@ The default parameters are:
 
 If you need an accurate endpoint, favor zero minimum speed and sufficient timeout. For faster chaining, experiment with the existing min-speed/early-exit conventions, aware that endpoints may finish short and PlusLib stops motor commands at motion boundaries. Invalid/non-finite coordinates and overlarge route lists are rejected rather than commanding a malformed route.
 
+## Override options for one waypoint
+
+The options after the timeout are the defaults for the whole path. To change one leg, put a second options block **inside the destination waypoint**. Its fields apply on the way **to** that coordinate, not after passing it. At the next coordinate PlusLib starts from the path defaults again.
+
+```cpp
+chassis.moveToPath({
+    {0, 12},                                  // path defaults: 90 max, 7.5 in lookahead
+    {12, 24, {.maxSpeed = 45, .lookahead = 4}}, // slower, tighter approach
+    {24, 36}                                  // back to 90 max and 7.5 in
+}, 5000, {.maxSpeed = 90}, false);
+```
+
+All six options in the table above can be overridden individually. For example, `{.forwards = false}` backs into that waypoint without changing its speed cap. Omitting `minSpeed` inherits it; setting `.minSpeed = 0` explicitly removes an inherited minimum. A waypoint with no block (or an empty block) inherits everything. If you specify multiple fields using C++ designated initializers, use the declaration order shown in the table.
+
+**When settings change:** On a coordinate path, normal speed and lookahead overrides follow progress along the current leg. They do not stop the chassis at the waypoint, and looking ahead beyond a corner does not switch to the next leg’s speed early. Consecutive identical coordinates have no new leg, so their overrides are ignored. Use a pose path to request a pivot at the same location.
+
+**Early exit:** A path-level `earlyExitRange` applies at the end of the route, not at every waypoint. For an intentional early handoff at an intermediate waypoint, give **that waypoint** a positive `earlyExitRange` and a nonzero effective `minSpeed`. For example, `{12, 24, {.minSpeed = 15, .earlyExitRange = 2}}` can end its approach within 2 inches and begin the next leg from the robot’s measured location. This can involve a stop and realignment; it does not guarantee a fly-through at speed.
+
+The path-level `.headingLock` and trailing `heading_lock` flag still select straight legs by default if either is true. A waypoint can explicitly set `.headingLock = false` to use pursuit just for its approach. Switching direction or entering a locked leg can require stopping and aligning. All legs, including their pivots, share the original timeout.
+
 ## Waypoints with a heading
 
 ```cpp
@@ -40,7 +60,7 @@ chassis.moveToPosePath({{0, 18, 0}, {12, 30, 70}, {30, 35, 90}},
                        6500, {.maxSpeed = 75, .lookahead = 5.0f}, false);
 ```
 
-Each row is `{x, y, theta}`. The route is generated with cubic Hermite curves: the curve goes through the coordinate knots, and each waypoint theta shapes its travel tangent into and out of that knot. The heading is the desired **body orientation**, so backward travel reverses the path tangent relative to that orientation. The same heading at the next location can be carried through continuously. At the final point, a stationary rotation settles the requested body heading under the same overall timeout.
+Each row is `{x, y, theta}` or `{x, y, theta, overrides}`. The route is generated with cubic Hermite curves: the curve goes through the coordinate knots, and each waypoint theta shapes its travel tangent into and out of that knot. The heading is the desired **body orientation**, so backward travel reverses the path tangent relative to that orientation. The same heading at the next location can be carried through continuously. At the final point, a stationary rotation settles the requested body heading under the same overall timeout.
 
 The path-following robot may round an intermediate knot or heading. The path reference contains the desired heading, but actual error depends on lookahead, controller tuning, available grip and turning radius. A tank drive cannot satisfy an arbitrary heading while translating sideways. Large heading changes on a very short route may make the trajectory impractical; design feasible curves with space and test them slowly.
 
@@ -52,6 +72,31 @@ chassis.moveToPosePath({{0, 18, 0}, {0, 18, 90}, {24, 18, 90}},
 ```
 
 Distinct locations normally use a continuous curve without resetting the controller at each knot. Repeating a position with a distinct theta finishes the current run, turns in place and begins the next run. Each segment is sampled finely (approximately 1.5 inches maximum between samples); PlusLib bounds the generated route size to 4096 points. Oversize generated geometry is not executed.
+
+## Choose a natural heading
+
+Use `pluslib::pose::natural` instead of a number when you want the route geometry to choose which way the **robot** should face. You can mix natural and explicit headings, and set options on either kind of waypoint:
+
+```cpp
+// Robot starts at (0, 0), facing +Y.
+chassis.setPose(0, 0, 0);
+chassis.moveToPosePath({
+    {0, 24, pluslib::pose::natural, {.maxSpeed = 55}},
+    {24, 24, 90}  // finish facing +X
+}, 5000, {.maxSpeed = 85}, false);
+```
+
+Here the route goes north into `(0, 24)` and east out of it. Halfway between those directions is **45°**: PlusLib uses that heading to shape the curve through the waypoint rather than asking you to guess a number. Each neighboring direction is normalized first, so a long incoming leg does not drown out a short outgoing one. PlusLib accounts for the forward/reverse setting of each leg before blending: when backing up, body heading is opposite travel. Repeated locations are skipped when looking for distinct neighbors. If both adjacent legs are heading-locked, PlusLib aims the chassis along the outgoing leg at the corner instead of turning to a halfway heading and then turning again. On an unlocked U-turn where the body directions are effectively opposite, it keeps the incoming direction at arrival and pivots toward the outgoing leg; there is no unique halfway direction. An explicit numeric heading still takes precedence at its own waypoint. This is a local choice of tangent, not a shortest-time planner or a guarantee of a measured heading at an intermediate point. Use a numeric heading when orientation matters more than blending the turn.
+
+A final waypoint uses the incoming direction. If the first waypoint is already at the start, natural uses the outgoing direction when available. With no distinct neighbor in either direction it retains the current or last resolved heading. A **single** `moveToPose` likewise chooses its heading from the measured start to the target when the queued motion begins:
+
+```cpp
+// From (0, 0), target (24, 0): face 90° forward, or 270° backing up.
+chassis.moveToPose(24, 0, pluslib::pose::natural, 2500,
+                   {.forwards = false, .maxSpeed = 55}, false);
+```
+
+A single pose command cannot see where a later command plans to go. If the turn should anticipate the next waypoint, put both waypoints in **one** `moveToPosePath` call. If the single target is already at the robot's location, there is no approach bearing; natural keeps the current heading. Use the named constant only in the target heading of `moveToPose` or `moveToPosePath`, not for odometry or a distance-drive bearing.
 
 ## Heading lock
 

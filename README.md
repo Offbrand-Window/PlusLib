@@ -4,13 +4,13 @@ PlusLib is a C++ motion-control library for VEX V5 differential-drive robots usi
 
 ## Install the compiled PROS template
 
-1. Start with a V5 PROS 4.2.1 project (the tested baseline). If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c remove LemLib` in the backed-up project before applying PlusLib.
-2. Download [**PlusLib@0.2.0.zip**](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.0/PlusLib%400.2.0.zip) (the compiled template, *not* GitHub's source-code zip).
+1. Start with a V5 PROS 4.2.1 or 4.2.2 project. If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c remove LemLib` in the backed-up project before applying PlusLib.
+2. Download [**PlusLib@0.2.1.zip**](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.1/PlusLib%400.2.1.zip) (the compiled template, *not* GitHub's source-code zip).
 3. In the PROS integrated terminal in your robot project:
 
    ```sh
-   pros c fetch "/path/to/PlusLib@0.2.0.zip"
-   pros c apply PlusLib@0.2.0
+   pros c fetch "/path/to/PlusLib@0.2.1.zip"
+   pros c apply PlusLib@0.2.1
    pros make
    ```
 
@@ -22,7 +22,7 @@ Instead of manually downloading/fetching the zip, users of the public release ca
 
 ```sh
 pros c add-depot PlusLib https://raw.githubusercontent.com/Offbrand-Window/PlusLib/refs/heads/main/depot/stable.json
-pros c apply PlusLib@0.2.0
+pros c apply PlusLib@0.2.1
 ```
 
 ## Example
@@ -34,9 +34,9 @@ After configuring wheel/IMU ports, tracking geometry and PID gains for **your** 
 
 void example(pluslib::Chassis& chassis) {
     chassis.setPose(0, 0, 0);
-    chassis.moveToPath({{0, 12}, {8, 24}, {24, 36}}, 3500,
+    chassis.moveToPath({{0, 12}, {8, 24, {.maxSpeed = 45}}, {24, 36}}, 3500,
                       {.forwards = true, .maxSpeed = 80}, false);
-    chassis.moveToPosePath({{24, 48, 0}, {36, 60, 90}}, 4000,
+    chassis.moveToPosePath({{24, 48, pluslib::pose::natural}, {36, 60, 90}}, 4000,
                           {.maxSpeed = 70}, false);
     chassis.moveToPoint(60, 60, 2000, {.maxSpeed = 65}, false, true);
     chassis.moveDistance(-12, 90, 1800, {.maxSpeed = 55}, false, true);
@@ -44,6 +44,12 @@ void example(pluslib::Chassis& chassis) {
 ```
 
 Coordinates and signed distances are in **inches**; bearings are **degrees clockwise from +Y** (90° is +X). `timeout` is milliseconds per motion, not per waypoint. Speed limits use a 0–127 motor-command scale; `false` in the async slot waits before the next call. Heading lock cannot make a tank chassis strafe: set up the correct bearing or allow the robot to align before it drives. Turns, wheel slip and sensor noise make perfect straightness impossible on hardware. Start with moderate speed, tune on your own field, and leave enough stopping distance.
+
+### New in 0.2.1: waypoint options and natural headings
+
+In the example above, only the approach to `(8, 24)` is capped at 45; the next leg uses the path’s 80 again. Put an options block after `x, y` in a point path or after `x, y, theta` in a pose path. Each field you omit inherits the path setting.
+
+Use `pluslib::pose::natural` where you would normally write a heading. On a pose path it uses the surrounding route to choose a tangent. On a single `moveToPose` it faces along the approach (or opposite it when backing up); it cannot see a separate future call. See the [waypoint options](docs/pluslib-motions.md#override-options-for-one-waypoint) and [natural heading examples](docs/pluslib-motions.md#choose-a-natural-heading).
 
 ### Motion behavior
 
@@ -61,7 +67,7 @@ For point/pose/path commands the default is unlocked. Set `.headingLock = true` 
 
 The start position is captured when the queued motion begins. Paths own their input, including an inline waypoint list passed to an async call. The chassis, drivetrain, and hardware objects must still outlive every accepted async motion. Path options include `forwards`, `maxSpeed`, `minSpeed`, `earlyExitRange` (inches), and `lookahead` (inches, default 7.5). Zero `minSpeed` favors settling; a nonzero minimum with an early-exit range trades endpoint precision for chaining. Set real timeouts and tune both angular and lateral controllers first. See [host tests and field-validation procedure](tests/host/README.md).
 
-## New in 0.2.0: native PID gain scheduling
+## Native PID gain scheduling
 
 Tune several distances (inches) or turns (degrees) instead of one compromise PID. The library linearly interpolates P, I and D across any number of adjacent setpoints, and clamps beyond the table's ends. `MotionSetpoint` holds the selected gains for a motion phase; `ErrorMagnitude` (default) continuously selects gains by absolute error. Negative/reverse errors remain signed for PID control.
 

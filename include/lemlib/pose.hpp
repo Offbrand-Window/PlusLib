@@ -1,8 +1,15 @@
 #pragma once
 
+#include <limits>
 #include <string>
 
 namespace lemlib {
+/** Heading selectors for moveToPose and moveToPosePath. */
+namespace pose {
+/** Resolve the target body heading from the route when motion starts; not an odometry reading. */
+inline constexpr float natural = std::numeric_limits<float>::infinity();
+} // namespace pose
+
 /**
  * @brief A pose in 2D space
  *
@@ -14,6 +21,8 @@ namespace lemlib {
  */
 class Pose {
     public:
+        /** Same heading selector as pose::natural. */
+        static constexpr float natural = pose::natural;
         float x;
         float y;
         float theta;

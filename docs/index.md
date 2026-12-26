@@ -4,6 +4,7 @@
 - [Download the annotated main.cpp](./example-main.md) for a complete practice-project example.
 - [Configure your chassis](./tutorials/2_configuration.md) with your drivetrain, sensors and wheel measurements.
 - [Tune your PID controllers](./tutorials/4_pid_tuning.md) before testing autonomous motion.
+- [Set options at individual waypoints](./pluslib-motions.md#override-options-for-one-waypoint) or [let PlusLib choose a heading](./pluslib-motions.md#choose-a-natural-heading).
 - [Browse the API reference](./api/index.md) for types, parameters and examples.
 
 **Existing projects:** LemLib 0.5.6 examples work with PlusLib. You can keep your `lemlib/...` headers and `lemlib::` names. For new code, use `#include "pluslib/api.hpp"` and `pluslib::`.
