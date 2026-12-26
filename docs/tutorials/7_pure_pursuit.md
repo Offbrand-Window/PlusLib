@@ -21,7 +21,7 @@ Watch what happens at **waypoint 1**, where the route turns from north to east, 
 The trails show the robot's simulated center, not a line it is required to follow. All three use the same no-slip drivetrain model and a motor command cap of 82. This is a comparison of steering behavior, not a prediction of speed or accuracy on your field.
 ```
 
-{download}`View the finished trails without animation (PNG) <../assets/7_pure_pursuit/motion-comparison.png>`
+{download}`Open full-size animation (GIF) <../assets/7_pure_pursuit/motion-comparison.gif>` · {download}`View the finished trails without animation (PNG) <../assets/7_pure_pursuit/motion-comparison.png>`
 
 These are **three alternatives**, not three parts of one autonomous. Start each run from the same pose.
 
