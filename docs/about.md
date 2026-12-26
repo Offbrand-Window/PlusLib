@@ -12,4 +12,6 @@ Start with [fixed PID gains](./tutorials/4_pid_tuning.md) on your own robot. If 
 
 ## Attribution and license
 
+**Project credit: Bird’s Aren’t Real (RECF Team 3796B).**
+
 PlusLib builds on [LemLib 0.5.6](https://github.com/LemLib/LemLib/tree/v0.5.6), created by Liam Teale and the LemLib contributors. The original code and documentation are distributed under the [MIT license](https://github.com/Offbrand-Window/PlusLib/blob/main/LICENSE). PlusLib is independently maintained, not an official release of LemLib or PROS.

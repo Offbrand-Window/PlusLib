@@ -1,5 +1,7 @@
 # PlusLib Documentation
 
+**Project credit: Bird’s Aren’t Real (RECF Team 3796B).**
+
 [Install PlusLib](./download.md) in a V5 PROS project. If you want a starting point for your own robot, the [annotated main.cpp](./example-main.md) shows the chassis configuration and driver control together.
 
 ## Find a motion or setting

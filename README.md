@@ -1,5 +1,7 @@
 # PlusLib
 
+**Project credit: Bird’s Aren’t Real (RECF Team 3796B).**
+
 PlusLib is a C++ motion-control library for VEX V5 differential-drive robots using PROS. Follow a list of field coordinates, approach a waypoint at a chosen heading, or drive a signed distance in inches. Tune with fixed PID gains or schedule different gains for different distances and turns.
 
 ## Install the compiled PROS template
