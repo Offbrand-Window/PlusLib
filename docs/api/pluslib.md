@@ -1,5 +1,7 @@
 # PlusLib API extensions
 
+The full reference now describes these features under [Chassis](chassis.md), [Pose](odom.md#pose), and [PID](utils.md#pid). This page retains the short combined reference and existing bookmarks.
+
 Use `pluslib::Chassis` to follow a list of waypoints or drive a signed distance. Include `"pluslib/api.hpp"` for the movement types and optional PID gain schedules below. For turns, swings and the rest of the chassis interface, see the [chassis reference](chassis.md).
 
 ## Chassis movement calls

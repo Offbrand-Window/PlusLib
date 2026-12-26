@@ -1,5 +1,7 @@
 # Gain scheduling: tune PID at more than one distance or angle
 
+For setup and tuning in order, start with [Configuration](tutorials/2_configuration.md) and [PID Tuning](tutorials/4_pid_tuning.md#optional-gain-scheduling). This page collects the detailed gain-scheduling behavior in one place.
+
 **New in PlusLib 0.2.0.** Gain scheduling is an optional way to select the P, I and D coefficients of a PID controller from a table. You can use as many measured setpoints as your robot needs. If your current gains already work, leave scheduling disabled.
 
 ## Why use a table?

@@ -1,17 +1,20 @@
 # PlusLib Documentation
 
-- [Install PlusLib](./download.md) in a V5 PROS project.
-- [Download the annotated main.cpp](./example-main.md) for a complete practice-project example.
-- [Configure your chassis](./tutorials/2_configuration.md) with your drivetrain, sensors and wheel measurements.
-- [Tune your PID controllers](./tutorials/4_pid_tuning.md) before testing autonomous motion.
-- [Set options at individual waypoints](./pluslib-motions.md#override-options-for-one-waypoint) or [let PlusLib choose a heading](./pluslib-motions.md#choose-a-natural-heading).
-- [Browse the API reference](./api/index.md) for types, parameters and examples.
+[Install PlusLib](./download.md) in a V5 PROS project. If you want a starting point for your own robot, the [annotated main.cpp](./example-main.md) shows the chassis configuration and driver control together.
+
+## Find a motion or setting
+
+- **Drive a straight distance.** Use [moveDistance](./tutorials/6_lateral_motion.md#move-distance) to drive inches along a field heading. If you already know the destination coordinates, use [heading lock](./tutorials/6_lateral_motion.md#hold-a-straight-line-with-heading-lock) instead.
+- **Change one waypoint.** In [Pure Pursuit: per-waypoint parameters](./tutorials/7_pure_pursuit.md#per-waypoint-parameters), `{12, 24, {.maxSpeed = 45}}` caps the approach to `(12, 24)` at 45. The next leg uses the path’s speed again unless you override it there too.
+- **Let the path choose a heading.** [Pure Pursuit: natural headings](./tutorials/7_pure_pursuit.md#natural-headings) shows how `pluslib::pose::natural` uses the incoming and outgoing directions. On a [single move to a pose](./tutorials/6_lateral_motion.md#choose-the-final-heading-automatically), there is no next waypoint to look ahead to.
+- **Hand off before a waypoint.** [Motion Chaining: early exit at one waypoint](./tutorials/8_motion_chaining.md#early-exit-at-one-waypoint) explains how `minSpeed` and `earlyExitRange` work together and when the next leg starts.
+- **Tune for more than one distance or angle.** [PID Tuning: optional gain scheduling](./tutorials/4_pid_tuning.md#optional-gain-scheduling) explains when to choose gains by the size of the move or by the error left to correct.
 
 **Existing projects:** LemLib 0.5.6 examples work with PlusLib. You can keep your `lemlib/...` headers and `lemlib::` names. For new code, use `#include "pluslib/api.hpp"` and `pluslib::`.
 
 ```{toctree}
 :hidden:
-:maxdepth: 2
+:maxdepth: 1
 :caption: Home
 
 self
@@ -21,37 +24,33 @@ self
 ./support
 ```
 
-
 ```{toctree}
-:maxdepth: 2
-:caption: Motion and control
-
-./pluslib-motions
-./gain-scheduling
-```
-
-```{toctree}
-:hidden:
-:maxdepth: 2
+:maxdepth: 1
 :caption: Tutorials
 
-./tutorials/1_getting_started.md
+./tutorials/1_getting_started
 ./example-main
-./tutorials/2_configuration.md
-./tutorials/3_driver_control.md
-./tutorials/4_pid_tuning.md
-./tutorials/5_angular_motion.md
-./tutorials/6_lateral_motion.md
-./tutorials/7_pure_pursuit.md
-./tutorials/8_motion_chaining.md
+./tutorials/2_configuration
+./tutorials/3_driver_control
+./tutorials/4_pid_tuning
+./tutorials/5_angular_motion
+./tutorials/6_lateral_motion
+./tutorials/7_pure_pursuit
+./tutorials/8_motion_chaining
 ```
 
 ```{toctree}
-:hidden:
-:maxdepth: -1
-:caption: Reference
+:maxdepth: 2
+:titlesonly:
+:caption: API reference
 
 ./api/index
 ```
 
+```{toctree}
+:maxdepth: 1
+:caption: Further reading
 
+./pluslib-motions
+./gain-scheduling
+```

@@ -13,7 +13,7 @@ We use motion chaining when we have a path that cannot be described with one sin
 :width: 600
 ```
 
-A [coordinate-list path](../pluslib-motions.md#coordinate-list-pure-pursuit) is one way to go around the obstacle. Chaining is another: it lets you combine different PlusLib motions and choose when to hand off from one to the next.
+A [coordinate-list path](7_pure_pursuit.md#coordinate-paths) is one way to go around the obstacle. Chaining is another: it lets you combine different PlusLib motions and choose when to hand off from one to the next.
 
 Perhaps you thought to use two `Chassis::moveToPose` motions like this:
 
@@ -22,15 +22,15 @@ Perhaps you thought to use two `Chassis::moveToPose` motions like this:
 :width: 600
 ```
 
-Now that will work with quite less programming time, but it will also take much more time in the match due to its stop at the midpoint. So to speed this up, we can just not stop!
+With default settings, the first motion slows down to settle at the midpoint. If you only need to pass near that point, an early exit can shorten the pause. If you want one continuous curve instead, put both targets in a pose path.
 
 ## What is motion chaining?
 
-Motion chaining is the chaining of multiple motions together such that there is not a distinct pause in between them. This is useful for defining paths without pure pursuit or whenever you prefer speed over accuracy.
+Chaining means handing control to the next motion without waiting for the first one to settle completely. PlusLib stops its motor commands at a motion boundary; a shorter pause does not guarantee continuous wheel speed.
 
 ### Minimum Speed
 
-To ensure the robot doesn't slow down, we will specify a minimum speed that the robot can go at. This `minSpeed` overrides everything (`slew`, PID, `maxSlipSpeed`), but it does not override `maxSpeed`. It also doesn't override turning in 2d motions. This means that if `minSpeed=127`, then the robot will still be able to turn towards its target, but even so, it will not be very accurate.
+Set a nonzero `minSpeed` when you want the chassis to keep driving as it approaches a handoff. This is a minimum requested command, not a guaranteed physical speed. It does not raise the `maxSpeed` cap or eliminate steering, acceleration limits, or a required pivot. Leave it at zero for a target where you want a settled stop.
 
 ```{tip}
 During a 2d motion a ratio will be applied to ensure that the left power to right power ratio is maintained even if they are above `maxSpeed`.
@@ -38,15 +38,35 @@ During a 2d motion a ratio will be applied to ensure that the left power to righ
 
 ### Exiting
 
-But wait, if we are always moving above a certain speed, then we'll never be able to slow down to settle. If we can never settle, then the motion will just run until the timeout runs out. Thats where the `earlyExitRange` param and `Chassis::cancelMotion()` comes in.
+Decide whether to hand off based on a positional tolerance (early exit) or on an external event (cancellation).
 
 #### Early Exit Range
 
-Once the error is below `earlyExitRange`, the motion will automatically exit and move on. For angular motions, this param is measured in degrees, but for move to point and pose, this is measured in inches.
+A positive `earlyExitRange` with a nonzero effective `minSpeed` lets the motion finish short of the exact target. Use degrees for a turn or swing and inches for a point, pose or path.
 
-#### Motion Cancellation
+### Early exit at one waypoint
 
-`Chassis::cancelMotion()` and `Chassis::cancelAllMotions()` allow you, the user, to cancel a motion whenever. This is useful for defining your own custom exit condition, such as exiting once a ball has been intaked:
+Ordinary coordinate and pose paths can pass through intermediate waypoints without settling. Use a **local early exit** when you specifically want to finish an approach short and continue from the measured location. A range on the whole path applies only to its endpoint; a range **inside a waypoint** applies to that waypoint's incoming leg.
+
+```cpp
+chassis.moveToPath({
+    {0, 12},                                      // ordinary waypoint
+    {12, 24, {.minSpeed = 20, .earlyExitRange = 2}},
+    {24, 24}                                      // final target: settle normally
+}, 5000, {.maxSpeed = 80}, false);
+```
+
+The second leg can hand off within 2 inches of `(12, 24)`. The third leg does not inherit that minimum or range. Do the same for a pose path by putting the options after its heading. A handoff may stop and realign; a direction change or a repeated pose with a different heading may need a pivot. For a smooth bend that anticipates the next point instead, keep the waypoints in the same pose path and use a [natural heading](7_pure_pursuit.md#natural-headings) without an early exit.
+
+### Timing and waiting
+
+A path is **one motion**, not one queued command per point. Its timeout starts when it begins running, and includes the turns, drives and handoffs. With `async = false`, the caller waits for that motion to end; with the default `true`, it returns after the motion starts (so it can still wait behind an earlier one). Two separate movement calls each have their own timeout. Neither a timeout nor a returned call proves the robot arrived; check the measured pose when the next step depends on position.
+
+For an asynchronous path, `chassis.waitUntil(distance)` waits for that much measured travel, or until the motion ends. It does **not** mean “wait for waypoint number N.” Use `chassis.waitUntilDone()` to wait for the motions already accepted by the chassis to finish.
+
+### Motion Cancellation
+
+Use `chassis.cancelMotion()` to end the **current motion**. On a path this cancels the remaining waypoints too, not just the active leg. Other queued motions can still start. Use `chassis.cancelAllMotions()` to stop the active one and clear pending ones as well. A competition-mode change can also interrupt a running path. For example, you might cancel a move when a sensor detects a ball:
 
 ```cpp
 void intakeBall() {
@@ -96,10 +116,10 @@ void goAroundObstacle() {
         2000,
         {.minSpeed=72, .earlyExitRange=8}
         // a minSpeed of 72 means that the chassis will slow down as
-        // it approaches the target point, but it won't come to a full stop
+        // it approaches the target point, but can hand off without settling
 
-        // an earlyExitRange of 8 means the movement will exit 8" away from
-        // the target point
+        // an earlyExitRange of 8 allows a handoff near
+        // the target point (not necessarily exactly 8 inches away)
     );
 
     // go to target position

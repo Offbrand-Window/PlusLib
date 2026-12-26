@@ -1,5 +1,7 @@
 # PlusLib motions: paths, heading lock and distance
 
+The standard chapters now cover these features directly: [Lateral Motion](tutorials/6_lateral_motion.md), [Pure Pursuit](tutorials/7_pure_pursuit.md), and [Motion Chaining](tutorials/8_motion_chaining.md). This page is a combined reference for existing bookmarks and advanced route-planning details.
+
 To follow field coordinates, use `moveToPath`; to specify headings at the waypoints, use `moveToPosePath`. To drive a signed distance along a bearing, use `moveDistance`. The examples below assume you have [installed PlusLib](download.md) and [configured a chassis](tutorials/2_configuration.md).
 
 ## Coordinates and timing

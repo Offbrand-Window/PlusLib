@@ -1,7 +1,7 @@
 # 4 - PID Tuning
 
 ```{tip}
-For a complete PlusLib setup, see the [final configuration](2_configuration.md#final-configuration) in the previous tutorials.
+For a complete PlusLib setup, see the [final configuration](2_configuration.md#final-configuration) in the previous tutorials. For a robot with working fixed gains, skip to [optional gain scheduling](#optional-gain-scheduling) or [tuning with PlusTune](#tuning-with-plustune).
 ```
 
 ## Introduction
@@ -18,6 +18,7 @@ A PID is a controller. It controls a mechanism. It takes a numerical input, and 
 
 ## Tuning a PID
 
+Tune one controller at a time and keep a copy of its last working gains. Start with fixed gains: a table is only useful if you can show which moves need different gains.
 
 
 ## Angular PID
@@ -273,4 +274,47 @@ You have now tuned the PIDs!
 
 ## Optional gain scheduling
 
-Once a conventional PID is tuned, you can optionally [interpolate gains across multiple lateral distances or angular turn magnitudes](../gain-scheduling.md).
+If a single PID settles well at all the distances you use, keep it. If the gains that work at 12 inches overshoot at 36 inches, tune those distances separately and put the results in a `GainSchedule`. Put measured distance or angle in the first column, **not** a field X/Y coordinate or an absolute heading. Install the schedule as the [tenth controller setting](2_configuration.md#add-a-gain-schedule).
+
+| Mode | How gains are chosen | What happens on a 36-inch drive |
+| --- | --- | --- |
+| `MotionSetpoint` | Once from the starting magnitude of the motion or control phase. | The gains for 36 inches stay in use near the finish. Start here when comparing short and long moves. |
+| `ErrorMagnitude` | On every update from the size of the **current PID error**, regardless of sign. | As error falls from 36 inches toward zero, the gains move through the smaller-error rows. Use this if approach and settling need different gains. |
+
+Each row is `{magnitude, kP, kI, kD}`. Between two rows, PlusLib interpolates each gain in proportion to distance between them; outside the table it uses the nearest end row. In `ErrorMagnitude` mode, include a row at zero if you want to control the gains used as the motion settles. An empty or invalid table uses the controller's original gains. Setpoints must be unique, finite and nonnegative; gains must be finite.
+
+**Tune and check a table:**
+
+1. Pick two or three distances your robot actually uses. At each distance, tune with scheduling **off**. Repeat the move in both directions at the same speed cap. Record overshoot, time to settle, and final error for each set of gains.
+2. Put the measured gains in the lateral schedule and choose `MotionSetpoint`. Test the same distances and a distance between each pair. Use a separate degree table for turns. Don't assume that longer moves always need higher gains.
+3. Try `ErrorMagnitude` only if you want the gains to change *during* the move. Retest the whole approach, not just the endpoints. Compare with the fixed baseline under typical battery levels, payload and surface conditions. Remove the schedule if it does not improve repeatability.
+
+The starting magnitude depends on the controller: a point or pose translation uses its initial distance, coordinate pursuit uses the length of the **continuous run**, and a locked drive uses the length of its straight leg. A [waypoint speed override](7_pure_pursuit.md) alone does not start a new run. A turn uses its initial directed angular error. Alignment and final pivots have their own angular phases; holding the line on a locked drive uses a zero-degree `MotionSetpoint`. The normal unlocked asset-based `follow` uses its stored velocity profile, not these PID gains.
+
+### A PID for a mechanism
+
+A standalone `pluslib::PID` doesn't drive a motor by itself. Supply its signed error each update. You can give it a schedule as the sixth constructor argument. Here the sensor measures degrees, so the table uses degrees too:
+
+```cpp
+pluslib::GainSchedule armGains({
+    {10, 2, 0, 0.5f},
+    {40, 3, 0, 0.8f}
+}, pluslib::GainScheduleMode::MotionSetpoint);
+pluslib::PID armPid(2, 0, 0.5f, 5, true, armGains);
+
+void beginArmMove(float target, float measured) {
+    armPid.reset(target - measured); // once per new target, not every update
+}
+
+float armCommand(float target, float measured) {
+    return armPid.update(target - measured); // call at a consistent interval
+}
+```
+
+Your mechanism code must limit the returned command and enforce its own travel limits before applying motor power. To disable the table, remove the last argument `, armGains` from the constructor. To disable it at runtime, call `armPid.setGainSchedule({})` with the controller inactive; changing the schedule resets PID state.
+
+### Tuning with PlusTune
+
+[PlusTune](https://offbrand-window.github.io/PlusTune/) can suggest fixed gains or a gain table. To use measured data, configure the [practice logger and USB capture](https://offbrand-window.github.io/PlusTune/telemetry.html), connect the computer by USB to the paired V5 Controller or directly to the Brain, and supervise the calibration move in a clear area. You can also import an existing capture. Fit the response, select **Drive** (inches) or **Turn** (degrees), and compare the simulated response against your baseline.
+
+For fixed tuning, copy the exported kP, kI and kD into the first three `ControllerSettings` arguments. For a schedule, copy the exported rows **and mode** into the table and pass it as the tenth argument. Keep the other settings unchanged unless you intend to retune them. PlusTune simulates candidate gains; it does not install them or verify physical performance. Test them in supervised practice before relying on them. The [annotated starter](../example-main.md#connect-and-tune-with-plustune) shows where the export goes.

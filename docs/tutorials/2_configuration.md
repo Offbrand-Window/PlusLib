@@ -1,7 +1,7 @@
 # 2 - Configuration
 
 ```{tip}
-For a complete PlusLib setup, see the [final configuration](#final-configuration) at the end of this tutorial.
+For a complete fixed-gain setup, see the [final configuration](#final-configuration). If your robot needs different gains at different distances, see [Add a gain schedule](#add-a-gain-schedule).
 ```
 
 ## Introduction
@@ -329,7 +329,7 @@ pluslib::OdomSensors sensors(&vertical_tracking_wheel, // first vertical trackin
 
 ## PIDs
 
-We aren't going to tune the PIDs in this tutorial, but we will in the next. For now, just copy/paste the code below into your project:
+Start with two fixed-gain controllers. The first three arguments set kP, kI and kD. Leave the other settings in place while you [tune the controllers](4_pid_tuning.md):
 
 ```cpp
 // lateral PID controller
@@ -356,6 +356,29 @@ pluslib::ControllerSettings angular_controller(2, // proportional gain (kP)
                                               0 // maximum acceleration (slew)
 );
 ```
+
+### Add a gain schedule
+
+The nine arguments above are enough for a fixed PID. To use a different set of gains for short and long drives, give the **lateral** controller a table as its optional tenth argument. Replace its declaration above with this example; don't declare a second controller of the same name.
+
+```cpp
+// Each row is {distance in inches, kP, kI, kD}.
+// Example numbers only. Use gains measured on your own drivetrain.
+pluslib::GainSchedule driveGains({
+    {12, 10, 0, 3},
+    {36,  8, 0, 5}
+}, pluslib::GainScheduleMode::MotionSetpoint);
+
+pluslib::ControllerSettings lateral_controller(
+    10, 0, 3,          // fixed gains, used if the table is disabled
+    3, 1, 100, 3, 500, // same windup and exit settings as above
+    20, driveGains     // slew, then the optional schedule
+);
+```
+
+For a 24-inch straight drive, the starting distance is halfway between 12 and 36, so PlusLib selects **kP = 9, kI = 0, kD = 4**. `MotionSetpoint` keeps those gains for that drive. To return to the original fixed PID, remove `, driveGains` from the call, leaving `20` as the last argument. You can then delete the unused table.
+
+The angular controller is independent: leave it unchanged for fixed gains, or pass a separate table in **degrees** after its slew argument. In either case, construct the controller settings before the chassis so the chassis gets the configuration you intended. No changes to motor ports, tracking wheels, or individual motion calls are needed. See [PID tuning](4_pid_tuning.md#optional-gain-scheduling) for choosing the mode and testing the table.
 
 ## Final Configuration
 

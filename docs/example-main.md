@@ -26,7 +26,7 @@ The example includes a `linearGainSchedule` and an `angularGainSchedule`. Both a
 - `MotionSetpoint` selects gains using the initial movement magnitude and holds them for that motion phase. `ErrorMagnitude` updates gains using the current absolute error. Values between adjacent rows interpolate; outside the table range, the nearest endpoint is used.
 - To enable either table, uncomment its last-argument line (including the leading comma) in the corresponding `ControllerSettings` declaration. To disable it again, comment out that entire line. The fixed PID coefficients remain the fallback.
 
-These gains are used by the chassis motion controllers, not the direct joystick tank loop shown here. See the [gain-scheduling tutorial](./gain-scheduling.md) and [motion APIs](./pluslib-motions.md) for details.
+These gains are used by the chassis motion controllers, not the direct joystick tank loop shown here. See [PID Tuning](./tutorials/4_pid_tuning.md#optional-gain-scheduling), [Lateral Motion](./tutorials/6_lateral_motion.md), and [Pure Pursuit](./tutorials/7_pure_pursuit.md) for details.
 
 ## Connect and tune with PlusTune
 

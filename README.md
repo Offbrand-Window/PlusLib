@@ -49,7 +49,7 @@ Coordinates and signed distances are in **inches**; bearings are **degrees clock
 
 In the example above, only the approach to `(8, 24)` is capped at 45; the next leg uses the path’s 80 again. Put an options block after `x, y` in a point path or after `x, y, theta` in a pose path. Each field you omit inherits the path setting.
 
-Use `pluslib::pose::natural` where you would normally write a heading. On a pose path it uses the surrounding route to choose a tangent. On a single `moveToPose` it faces along the approach (or opposite it when backing up); it cannot see a separate future call. See the [waypoint options](docs/pluslib-motions.md#override-options-for-one-waypoint) and [natural heading examples](docs/pluslib-motions.md#choose-a-natural-heading).
+Use `pluslib::pose::natural` where you would normally write a heading. On a pose path it uses the surrounding route to choose a tangent. On a single `moveToPose` it faces along the approach (or opposite it when backing up); it cannot see a separate future call. See the [waypoint options](docs/tutorials/7_pure_pursuit.md#per-waypoint-parameters) and [natural heading examples](docs/tutorials/7_pure_pursuit.md#natural-headings).
 
 ### Motion behavior
 
@@ -93,11 +93,11 @@ pluslib::ControllerSettings lateral(
 // and existing drivetrain and sensors to the chassis constructor.
 ```
 
-A 30-inch setpoint interpolates halfway between the 24- and 36-inch rows, producing P = 9.5, I = 0 and D = 4.45. The original P/I/D constructor arguments are used when a schedule is absent or invalid. Existing unscheduled programs retain the original PID behavior. Read the [complete gain-scheduling tutorial](docs/gain-scheduling.md) for more rows, choosing the operating mode, standalone PID use, angular schedules, validation, integral behavior, and a practical field-tuning checklist. This version changes public classes: update the compiled template and rebuild all consumer code rather than mixing old binary objects with new headers.
+A 30-inch setpoint interpolates halfway between the 24- and 36-inch rows, producing P = 9.5, I = 0 and D = 4.45. The original P/I/D constructor arguments are used when a schedule is absent or invalid. Existing unscheduled programs retain the original PID behavior. Read the [gain-scheduling section of PID tuning](docs/tutorials/4_pid_tuning.md#optional-gain-scheduling) for more rows, choosing the operating mode, standalone PID use, angular schedules, validation, integral behavior, and a practical field-tuning checklist. This version changes public classes: update the compiled template and rebuild all consumer code rather than mixing old binary objects with new headers.
 
 ## Documentation
 
-Start with the [PlusLib documentation site](https://offbrand-window.github.io/PlusLib/) or the [source documentation home](docs/index.md). Use the [tutorials](docs/tutorials/1_getting_started.md) to configure and tune a robot. For motion planning, see the [coordinate paths, pose paths, heading lock and distance guide](docs/pluslib-motions.md), the [gain-scheduling guide](docs/gain-scheduling.md), and a [quick API reference for the new methods](docs/api/pluslib.md).
+Start with the [PlusLib documentation site](https://offbrand-window.github.io/PlusLib/) or the [source documentation home](docs/index.md). Use the [tutorials](docs/tutorials/1_getting_started.md) to configure and tune a robot. For motion planning, see [Lateral Motion](docs/tutorials/6_lateral_motion.md), [Pure Pursuit](docs/tutorials/7_pure_pursuit.md), [Motion Chaining](docs/tutorials/8_motion_chaining.md), [PID Tuning](docs/tutorials/4_pid_tuning.md), and the [chassis API reference](docs/api/chassis.md).
 
 ## Build the library from source
 

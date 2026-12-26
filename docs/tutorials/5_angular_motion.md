@@ -38,6 +38,21 @@ chassis.turnToHeading(
 ); 
 ```
 
+### Which gains does a turn use?
+
+With fixed angular gains, both turns and swings use the kP, kI and kD in your angular `ControllerSettings`. If you [added an angular gain schedule](2_configuration.md#add-a-gain-schedule), the first column is **turn magnitude in degrees**, not the heading you type into the motion call.
+
+For example, start at 0° and target 270°. The default `AUTO` direction takes the short way: 90° counterclockwise. `MotionSetpoint` selects gains for **90°** at the start of that turn. To deliberately take the long way from the same starting heading:
+
+```cpp
+chassis.turnToHeading(270, 4000, {
+    .direction = pluslib::AngularDirection::CW_CLOCKWISE,
+    .maxSpeed = 50
+}, false); // from 0 degrees, turn 270 degrees clockwise
+```
+
+That turn selects gains for **270°**, or the last row if your schedule stops below 270°. A queued turn uses the actual heading when it starts, not the heading when you make the call. With `ErrorMagnitude` instead, both turns update their gains as the angular error shrinks. Direction is still controlled by the sign of the error. Neither mode changes the turn's speed cap or timeout. The same directed-error rule applies to swing turns.
+
 ## Turn To Point
 
 ```{seealso}
