@@ -11,9 +11,47 @@ Choose a path by what you know:
 - Also know which way the robot should face at a waypoint? Use `moveToPosePath`.
 - Already drew a path with its own speed profile? Export it and use `follow` as shown under [Files](#files).
 
+## Compare the three motions
+
+Watch what happens at **waypoint 1**, where the route turns from north to east, and then watch the robot's nose at **waypoint 3**. All three runs start at `(0, 0, 0°)` with the same three targets in order: `(0, 24)`, `(24, 24)`, `(36, 48)`. Distances are inches; 0° points up (+Y) and 90° points right (+X).
+
+```{figure} ../assets/7_pure_pursuit/motion-comparison.gif
+:alt: Three simulated robots follow the same numbered targets. The pose path bends to match heading arrows and finishes facing right. The coordinate path rounds corners without requesting a heading. The point chain changes targets at the diamond markers.
+
+The trails show the robot's simulated center, not a line it is required to follow. All three use the same no-slip drivetrain model and a motor command cap of 82. This is a comparison of steering behavior, not a prediction of speed or accuracy on your field.
+```
+
+{download}`View the finished trails without animation (PNG) <../assets/7_pure_pursuit/motion-comparison.png>`
+
+These are **three alternatives**, not three parts of one autonomous. Start each run from the same pose.
+
+**1. `moveToPosePath`: choose how the robot approaches.** The 45° and 55° headings shape the reference curve; the robot does not stop to turn at each arrow. At the last pose it turns to finish facing 90°, even though it approached from a different direction.
+
+```cpp
+chassis.moveToPosePath({{0, 24, 45}, {24, 24, 55}, {36, 48, 90}}, 10000,
+                       {.maxSpeed = 82, .lookahead = 7.5}, false);
+```
+
+**2. `moveToPath`: choose where the route goes.** The robot aims 7.5 inches ahead along the connected straight segments. Near waypoint 1, that target can already be on the next leg, so the robot starts rounding the corner before reaching the dot. There is no requested final heading.
+
+```cpp
+chassis.moveToPath({{0, 24}, {24, 24}, {36, 48}}, 10000,
+                   {.maxSpeed = 82, .lookahead = 7.5}, false);
+```
+
+**3. Chained `moveToPoint`: choose when to switch targets.** The robot aims only at the current point. The first two calls hand off when the robot crosses a line 2 inches before the target, without waiting to settle. The diamonds mark those actual handoffs. The last call leaves `minSpeed` at zero to settle near the final point, without requesting a heading.
+
+```cpp
+chassis.moveToPoint(0, 24, 10000, {.maxSpeed = 82, .minSpeed = 25, .earlyExitRange = 2}, false);
+chassis.moveToPoint(24, 24, 10000, {.maxSpeed = 82, .minSpeed = 25, .earlyExitRange = 2}, false);
+chassis.moveToPoint(36, 48, 10000, {.maxSpeed = 82}, false);
+```
+
+The final `false` makes each call wait until it finishes. A path gets one 10-second timeout for the whole route; each point call gets its own 10-second timeout. See [Motion Chaining](8_motion_chaining.md) for how to choose handoff settings.
+
 ## What is Pure Pursuit?
 
-Pure pursuit steers toward a target **ahead** of the robot on a route. The GIF shows the circle-intersection method used for exported paths. For a native coordinate or pose path, PlusLib instead measures the lookahead distance along the route from its current progress. Both methods let the robot round a corner rather than stopping and turning at every point.
+Pure pursuit steers toward a target **ahead** of the robot on a route. The animation below shows the circle-intersection method used for exported paths. For a native coordinate or pose path, PlusLib instead measures the lookahead distance along the route from its current progress. Both methods let the robot round a corner rather than stopping and turning at every point.
 
 ```{image} ../assets/7_pure_pursuit/pursuit.gif
 :height: 400

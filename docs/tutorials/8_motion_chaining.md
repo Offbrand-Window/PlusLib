@@ -15,6 +15,8 @@ We use motion chaining when we have a path that cannot be described with one sin
 
 A [coordinate-list path](7_pure_pursuit.md#coordinate-paths) is one way to go around the obstacle. Chaining is another: it lets you combine different PlusLib motions and choose when to hand off from one to the next.
 
+[Watch the same three waypoints as a pose path, a coordinate path and chained point moves](7_pure_pursuit.md#compare-the-three-motions). The diamonds show where the point calls actually hand off.
+
 Perhaps you thought to use two `Chassis::moveToPose` motions like this:
 
 ```{image} ../assets/8_motion_chaining/boomerang-chaining-around-obstacle.svg
