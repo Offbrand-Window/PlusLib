@@ -774,11 +774,13 @@ class Chassis {
         /** @brief Use waypoint records to override individual options on each incoming leg. */
         void moveToPosePath(std::vector<PosePathPoint> poses, int timeout, MoveToPosePathParams params = {},
                             bool async = true, bool heading_lock = false);
+
         /** @brief Inline waypoint list, e.g. {{0, 12, pose::natural, {.maxSpeed = 50}}, {12, 24, 90}}. */
         void moveToPosePath(std::initializer_list<PosePathPoint> poses, int timeout, MoveToPosePathParams params = {},
                             bool async = true, bool heading_lock = false) {
             moveToPosePath(std::vector<PosePathPoint>(poses), timeout, params, async, heading_lock);
         }
+
         /**
          * @brief Translate a signed distance (inches) along a field heading (degrees).
          * The origin is measured when this motion starts, not when it is queued.
