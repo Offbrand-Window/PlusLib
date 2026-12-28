@@ -22,9 +22,6 @@ void autonomous() {
         const auto stats = pluslib::getWallStats();
         if (stats.enabled) pluslib::disableWallLocalization();
     }
-    pluslib::AutoGrab grab(60, 100);
-    pluslib::LiftCalibration lift{500, 100, 16};
-    if (grab.update(50) && lift.height(300)) return;
     const pluslib::GainSchedule distanceTable({{0, 8, 0, 4}, {12, 9, 0, 4}, {24, 10, 0, 5}},
                                               pluslib::GainScheduleMode::MotionSetpoint);
     const pluslib::GainSchedule angleTable({{0, 2, 0, 4}, {90, 3, 0, 5}},

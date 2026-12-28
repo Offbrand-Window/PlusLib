@@ -11,6 +11,8 @@
 - **Let the path choose a heading.** [Pure Pursuit: natural headings](./tutorials/7_pure_pursuit.md#natural-headings) shows how `pluslib::pose::natural` uses the incoming and outgoing directions. On a [single move to a pose](./tutorials/6_lateral_motion.md#choose-the-final-heading-automatically), there is no next waypoint to look ahead to.
 - **Hand off before a waypoint.** [Motion Chaining: early exit at one waypoint](./tutorials/8_motion_chaining.md#early-exit-at-one-waypoint) explains how `minSpeed` and `earlyExitRange` work together and when the next leg starts.
 - **Tune for more than one distance or angle.** [PID Tuning: optional gain scheduling](./tutorials/4_pid_tuning.md#optional-gain-scheduling) explains when to choose gains by the size of the move or by the error left to correct.
+- **Correct odometry drift with wall sensors.** [Distance sensors and wall localization](./distance-sensors.md) explains how to opt in to wall resets or EKF fusion in the 0.3.0 source build.
+- **Add optional tools.** Browse the [PlusLib Extensions](./extensions.md) for individually installable add-ons. None are required for the core library.
 
 **Existing projects:** LemLib 0.5.6 examples work with PlusLib. You can keep your `lemlib/...` headers and `lemlib::` names. For new code, use `#include "pluslib/api.hpp"` and `pluslib::`.
 
@@ -22,6 +24,7 @@
 self
 ./about
 ./download
+./extensions
 ./contribute
 ./support
 ```

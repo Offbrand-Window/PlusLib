@@ -4,14 +4,12 @@ Use a wall measurement to correct drift while driving. The resulting pose goes s
 
 ## What 21510R described
 
-These notes summarize the English auto-captions of *21510R World Record Robot Explanation*.
+These notes summarize the English auto-captions of *21510R World Record Robot Explanation*. Wall localization was contributed by [SilentZ870](https://github.com/SilentZ870) in [pull request #1](https://github.com/Offbrand-Window/PlusLib/pull/1).
 
 | Video | What the team does | PlusLib support |
 | --- | --- | --- |
-| [7:49–8:06](https://www.youtube.com/watch?v=i-NWkBQQBVo&t=469s) | Detect a Pinnacle near the claw, close it, then raise it slightly to avoid dragging. | `AutoGrab` triggers a pickup routine. |
 | [8:27–9:19](https://www.youtube.com/watch?v=i-NWkBQQBVo&t=507s) | Use motor encoders and inertial sensing. Four outward sensors measure wall ranges. Trigonometry accounts for a robot facing slightly away from square. | `WallMode::Reset` replaces the measured coordinate while retaining heading. |
 | [9:22–9:47](https://www.youtube.com/watch?v=i-NWkBQQBVo&t=562s) | Repeat corrections during the match-loader approach so drift does not accumulate through the drive. | Enable ranging for that motion, then disable it. |
-| [9:49–10:22](https://www.youtube.com/watch?v=i-NWkBQQBVo&t=589s) | Measure the cascade's final stage close to the end effector to account for slack. | `LiftCalibration` converts a separate range reading into height. |
 
 The EKF is an additional PlusLib option. The team described repeated resets. They did not give tuning constants, ports or exact mount dimensions. Every number in the examples is illustrative.
 
@@ -66,25 +64,6 @@ For a forward sensor centered 6 inches ahead of the robot, a range of 20 inches 
 
 First check one sensor at a known pose, then at ±15°. Block the beam and check the rejection counter. Repeat a slow approach with localization off, with resets, and with the EKF. Compare the final position to tape marks and watch for any jumps before increasing speed. A poor starting pose outside the gate needs a manual `setPose` at a known location.
 
-## Claw and cascade lift
+## Optional mechanism extensions
 
-Use separate sensors for the claw and lift. The following example accepts your own claw and lift functions. Call it on fresh readings while armed for pickup. The lift controller must enforce its own travel limits, timeout, and stop behavior for invalid feedback.
-
-```cpp
-#include "main.h"
-#include "pluslib/api.hpp"
-
-pluslib::AutoGrab pickup(60, 100, 3); // near mm, clear mm, consecutive samples
-pluslib::LiftCalibration lift{500, 100, 16}; // bottom mm, top mm, travel inches
-
-void checkPickup(pros::Distance& clawSensor, pros::Distance& liftSensor,
-                 void (*closeClaw)(), void (*requestHeight)(float)) {
-    if (!pickup.update(clawSensor.get())) return;
-    closeClaw();
-    pros::delay(150); // tune for claw travel, run only in a mechanism task
-    const auto height = lift.height(liftSensor.get());
-    if (height && *height + 1.0f <= lift.travelInches) requestHeight(*height + 1.0f);
-}
-```
-
-The trigger fires once after three consecutive readings at or below 60 mm. Three readings at or above 100 mm rearm it. Invalid readings interrupt the count. If an empty claw always sees open space, call `pickup.reset()` when your release routine verifies the claw is empty. The lift mapping assumes linear travel and accepts either direction. A missing target, invalid calibration or reading beyond the calibrated endpoints returns an empty optional.
+For the AutoGrab and LiftCalibration helpers from the original distance-sensor contribution, see the [PlusLib Extensions setup](./extensions.md). These are separate optional packages rather than part of the core PlusLib template. The [dedicated extension documentation](https://offbrand-window.github.io/PlusLib-Extensions/) provides their installation instructions and examples.

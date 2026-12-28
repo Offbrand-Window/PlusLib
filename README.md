@@ -6,11 +6,15 @@ PlusLib is a C++ motion-control library for VEX V5 differential-drive robots usi
 
 ## Distance sensors in the 0.3.0 source build
 
-[Set up wall localization, auto-grab and lift height](docs/distance-sensors.md). Enable an extended Kalman filter or repeated wall resets for a match-loader approach. Standard odometry stays active until you opt in. The published 0.2.1 release below predates these features. To try the 0.3.0 source build, run `pros make template` from the repository root and install the resulting `PlusLib@0.3.0.zip` using the guide.
+[Set up wall localization](docs/distance-sensors.md). Enable an extended Kalman filter or repeated wall resets for a match-loader approach. Standard odometry stays active until you opt in. The published 0.2.1 release below predates these features. To try the 0.3.0 source build, run `pros make template` from the repository root and install the resulting `PlusLib@0.3.0.zip` using the guide.
+
+## Optional extensions
+
+Browse [PlusLib Extensions documentation](https://offbrand-window.github.io/PlusLib-Extensions/) for individually installable extras, including AutoGrab and LiftCalibration. None are included in or required by the core PlusLib template. See the [extension setup and CLI guide](docs/extensions.md) or the [extensions repository](https://github.com/Offbrand-Window/PlusLib-Extensions) for installation, removal and source code.
 
 ## Install the compiled PROS template
 
-1. Start with a V5 PROS 4.2.1 or 4.2.2 project. If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c remove LemLib` in the backed-up project before applying PlusLib.
+1. Start with a V5 PROS 4.2.1 or 4.2.2 project. If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c uninstall LemLib` in the backed-up project before applying PlusLib.
 2. Download [**PlusLib@0.2.1.zip**](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.1/PlusLib%400.2.1.zip) (the compiled template, *not* GitHub's source-code zip).
 3. In the PROS integrated terminal in your robot project:
 

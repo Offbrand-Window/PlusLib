@@ -2,6 +2,10 @@
 
 Report bugs in [PlusLib issues](https://github.com/Offbrand-Window/PlusLib/issues) and submit changes as [pull requests](https://github.com/Offbrand-Window/PlusLib/pulls). For motion changes, describe what happens on the robot, the inputs that trigger it, and how you tested the change.
 
+## What belongs in the core library
+
+New core capabilities must be general-purpose motion algorithms, such as path following, motion control, or odometry, that can be used across different robots and competitions. Game-specific routines, robot-specific mechanisms, and specialized mechanism helpers belong in independently installable [PlusLib Extensions](https://github.com/Offbrand-Window/PlusLib-Extensions) packages instead. Core PlusLib must never require an extension. Send extension feature proposals to that repository; fixes, tests and documentation for the core library are still welcome here.
+
 ## New features must be optional
 
 Every new capability must be opt-in. Existing robot projects must continue to build and work without changing their existing calls, configuration, hardware or dependencies. Keep legacy headers, namespaces and APIs working; new parameters must have backward-compatible defaults or use separate APIs. Do not activate new motion behavior, sensor reads or mechanism actions unless the user explicitly enables them. Fixes to existing behavior should be explained separately.

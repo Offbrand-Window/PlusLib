@@ -6,6 +6,7 @@
 
 #### Optional feature checklist
 
+- [ ] New core features are general-purpose motion algorithms. Game-specific or specialized mechanism helpers belong in [PlusLib Extensions](https://github.com/Offbrand-Window/PlusLib-Extensions) instead (or this PR adds no new capability).
 - [ ] New capabilities are disabled by default and explicitly enabled by the user (or this PR adds no new capability).
 - [ ] Existing calls, configuration, hardware and dependencies continue to work unchanged; any bug-fix behavior changes are explained.
 - [ ] Documentation shows how to opt in and leave the feature disabled.

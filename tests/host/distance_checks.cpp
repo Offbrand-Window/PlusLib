@@ -168,11 +168,8 @@ int main() {
     assert(error < 1 && getWallStats().rejected[0] > 0 && getWallStats().accepted[0] > 25);
     printf("Distance checks: simulated 50 in approach, raw error 3 in, filtered %.3f in\n", error);
 
-    AutoGrab grab(60, 100, 2);
-    assert(!grab.update(55) && !grab.update(9999) && !grab.update(55) && grab.update(54));
-    assert(!grab.update(50) && !grab.update(85) && !grab.update(110) && !grab.update(110));
-    assert(!grab.update(55) && grab.update(55));
-    const LiftCalibration lift {500, 100, 16};
-    assert(lift.height(300) == 8 && !lift.height(99) && !lift.height(9999) && !lift.height(INT32_MAX));
-    puts("PASS wall localization, EKF, grab and lift");
+    // The generic core range converter remains available.
+    assert(!distanceInches(19) && !distanceInches(2001) && !distanceInches(INT32_MAX));
+    assert(distanceInches(20) && distanceInches(2000) && near(*distanceInches(254), 10));
+    puts("PASS wall localization and EKF");
 }
