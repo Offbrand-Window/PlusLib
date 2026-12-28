@@ -1,6 +1,7 @@
 // Production Chassis and dispatch.cpp under actual OS threads. No robot/SDK required.
 #include "lemlib/chassis/chassis.hpp"
 #include "lemlib/chassis/odom.hpp"
+#include "lemlib/distance.hpp"
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -42,6 +43,8 @@ void joinWorkers() {
 }
 }
 namespace lemlib {
+OdomTravel getOdomTravel(){return {};}
+WallStats getWallStats(){return {};}
 Pose getPose(bool) { return {0,0,0}; }
 void setPose(Pose, bool) {}
 void setSensors(OdomSensors, Drivetrain) {}

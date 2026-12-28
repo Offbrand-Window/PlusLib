@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix="pluslib-scheduler-") as directory:
     fmt.write_text('#pragma once\n#include <string>\nnamespace fmt {template<class...T> std::string format(T&&...){return {};}}\n')
     src = root / "src/lemlib"
     units = [src / f for f in ("pose.cpp", "util.cpp", "pid.cpp", "timer.cpp", "exitcondition.cpp",
-                               "chassis/chassis.cpp", "chassis/motions/dispatch.cpp")]
+                               "chassis/chassis.cpp", "chassis/motions/dispatch.cpp","chassis/motions/telemetry.cpp")]
     exe = d / "stress"
     cmd = [os.environ.get("CXX","c++"), "-std=c++23", "-O1", "-g", "-pthread", "-DPLUSLIB_THREADED_SCHEDULER",
            "-I"+str(d), "-I"+str(mock), "-Iinclude", "-Iinclude/lemlib", "-include", str(mock/"pros_mock.hpp")]

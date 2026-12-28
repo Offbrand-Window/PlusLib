@@ -13,7 +13,7 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
         !std::isfinite(params.earlyExitRange) || !std::isfinite(params.lead) ||
         !std::isfinite(params.horizontalDrift) || params.horizontalDrift < 0)
         return;
-    dispatchMotion(async, [this, x, y, theta, timeout, params, heading_lock]() mutable {
+    dispatchMotion(async, timeout, [this, x, y, theta, timeout, params, heading_lock]() mutable {
         params.maxSpeed = std::min(params.maxSpeed, 127.0f);
         params.minSpeed = std::min(std::fabs(params.minSpeed), params.maxSpeed);
         // A queued motion must use its actual starting pose, not the pose when queued.
@@ -58,10 +58,10 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
         // Use endpoint distance, independent of lead/carrot projection. The angular
         // controller latches its first actual steering error in MotionSetpoint mode.
         lateralPID.reset(lastPose.distance(target));
-        distTraveled = 0;
         Timer timer(timeout);
         bool close = false;
         bool lateralSettled = false;
+        bool chained = false;
         bool prevSameSide = false;
         float prevLateralOut = 0; // previous lateral power
         float prevAngularOut = 0; // previous angular power
@@ -74,10 +74,6 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
             // update position
             const Pose pose = getPose(true, true);
             if (!std::isfinite(pose.x) || !std::isfinite(pose.y) || !std::isfinite(pose.theta)) break;
-
-            // update distance traveled
-            distTraveled += pose.distance(lastPose);
-            lastPose = pose;
 
             // calculate distance to the target point
             const float distTarget = pose.distance(target);
@@ -102,7 +98,10 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
                                     (carrot.x - target.x) * cos(target.theta) + params.earlyExitRange;
             const bool sameSide = robotSide == carrotSide;
             // exit if close
-            if (!sameSide && prevSameSide && close && params.minSpeed != 0) break;
+            if (!sameSide && prevSameSide && close && params.minSpeed != 0) {
+                chained = true;
+                break;
+            }
             prevSameSide = sameSide;
 
             // calculate error
@@ -171,13 +170,18 @@ void lemlib::Chassis::moveToPose(float x, float y, float theta, int timeout, Mov
 
             // move the drivetrain
             if (!motionRunning || pros::competition::get_status() != compState) break;
-            drivetrain.leftMotors->move(leftPower);
-            drivetrain.rightMotors->move(rightPower);
+            if (!writeDrive(leftPower, rightPower)) break;
 
             // delay to save resources
             pros::delay(10);
         }
 
+        // A projected error of zero does not imply that we reached the requested XY.
+        if (!timer.isDone() && !chained && outcome == MotionResult::Finished && motionRunning) {
+            const auto finalPose = getPose();
+            if (finalPose.distance(target) > std::max(lateralSettings.smallError, lateralSettings.largeError))
+                outcome = MotionResult::MissedPose;
+        }
         // stop the drivetrain
         drivetrain.leftMotors->move(0);
         drivetrain.rightMotors->move(0);

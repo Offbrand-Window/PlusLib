@@ -209,7 +209,7 @@ void lemlib::Chassis::moveToPosePath(std::vector<PosePathPoint> poses, int timeo
             return;
     }
 
-    dispatchMotion(async, [this, poses = std::move(poses), timeout, params, heading_lock]() mutable {
+    dispatchMotion(async, timeout, [this, poses = std::move(poses), timeout, params, heading_lock]() mutable {
         const std::uint32_t startMs = pros::millis();
         const std::uint8_t state = motionCompState;
         const auto remaining = [&] {

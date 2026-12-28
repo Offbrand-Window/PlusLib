@@ -10,7 +10,7 @@ void lemlib::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointPara
     if (!std::isfinite(x) || !std::isfinite(y) || timeout <= 0 || !std::isfinite(params.maxSpeed) ||
         params.maxSpeed <= 0 || !std::isfinite(params.minSpeed) || !std::isfinite(params.earlyExitRange))
         return;
-    dispatchMotion(async, [this, x, y, timeout, params, heading_lock]() mutable {
+    dispatchMotion(async, timeout, [this, x, y, timeout, params, heading_lock]() mutable {
         params.maxSpeed = std::min(params.maxSpeed, 127.0f);
         params.minSpeed = std::min(std::fabs(params.minSpeed), params.maxSpeed);
         if (heading_lock || params.headingLock) {
@@ -30,7 +30,6 @@ void lemlib::Chassis::runPointMotion(float x, float y, int timeout, MoveToPointP
 
     // initialize vars used between iterations
     Pose lastPose = getPose();
-    distTraveled = 0;
     Timer timer(timeout);
     bool close = false;
     float prevLateralOut = 0; // previous lateral power
@@ -50,10 +49,6 @@ void lemlib::Chassis::runPointMotion(float x, float y, int timeout, MoveToPointP
         // update position
         const Pose pose = getPose(true, true);
         if (!std::isfinite(pose.x) || !std::isfinite(pose.y) || !std::isfinite(pose.theta)) break;
-
-        // update distance traveled
-        distTraveled += pose.distance(lastPose);
-        lastPose = pose;
 
         // calculate distance to the target point
         const float distTarget = pose.distance(target);
@@ -123,8 +118,7 @@ void lemlib::Chassis::runPointMotion(float x, float y, int timeout, MoveToPointP
 
         // move the drivetrain
         if (!motionRunning || pros::competition::get_status() != compState) break;
-        drivetrain.leftMotors->move(leftPower);
-        drivetrain.rightMotors->move(rightPower);
+        if (!writeDrive(leftPower, rightPower)) break;
 
         // delay to save resources
         pros::delay(10);

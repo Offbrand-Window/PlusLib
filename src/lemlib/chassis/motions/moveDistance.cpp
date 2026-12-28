@@ -73,8 +73,6 @@ bool lemlib::Chassis::runStraightSegment(float x, float y, float heading, int ti
     while (motionRunning && !timer.isDone() && pros::competition::get_status() == compState) {
         const Pose pose = getPose();
         if (!finitePose(pose)) break;
-        distTraveled += pose.distance(previous);
-        previous = pose;
         const float error = angleError(phase == Phase::FinalTurn ? *finalHeading : heading, pose.theta, false);
         if (phase == Phase::FinalTurn) {
             angularLargeExit.update(error);
@@ -142,8 +140,7 @@ bool lemlib::Chassis::runStraightSegment(float x, float y, float heading, int ti
         previousTurn = turn;
         previousLinear = linear;
         if (!motionRunning || pros::competition::get_status() != compState) break;
-        drivetrain.leftMotors->move(linear + turn);
-        drivetrain.rightMotors->move(linear - turn);
+        if (!writeDrive(linear + turn, linear - turn)) break;
         pros::delay(10);
     }
     stop();
@@ -155,7 +152,7 @@ void lemlib::Chassis::moveDistance(float distance, float theta, int timeout, Mov
     if (!std::isfinite(distance) || !std::isfinite(theta) || timeout <= 0 || !std::isfinite(params.maxSpeed) ||
         params.maxSpeed <= 0 || !std::isfinite(params.minSpeed) || !std::isfinite(params.earlyExitRange))
         return;
-    dispatchMotion(async, [this, distance, theta, timeout, params, heading_lock]() mutable {
+    dispatchMotion(async, timeout, [this, distance, theta, timeout, params, heading_lock]() mutable {
         // Resolve the origin only when our turn in the motion queue begins.
         const Pose start = getPose();
         if (distance == 0 || !finitePose(start)) return;

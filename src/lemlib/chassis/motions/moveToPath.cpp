@@ -74,7 +74,6 @@ bool lemlib::Chassis::runCoordinatePursuit(const std::vector<PathPoint>& points,
     // Error-magnitude schedules still select gains from each remaining error.
     lateralPID.reset(route.length());
     angularPID.reset();
-    XY last {initial.x, initial.y};
     float lastV = 0, lastTurn = 0;
     bool aligned = true, success = false;
     while (motionRunning && pros::competition::get_status() == compState &&
@@ -82,8 +81,6 @@ bool lemlib::Chassis::runCoordinatePursuit(const std::vector<PathPoint>& points,
         const auto pose = getPose(true);
         const XY pos {pose.x, pose.y};
         if (!finite(pos) || !std::isfinite(pose.theta)) break;
-        distTraveled += distance(pos, last);
-        last = pos;
         route.advanceWithLookahead(pos, [&](std::size_t segment) {
             return points[destinations[segment]].params.lookahead.value_or(params.lookahead);
         });
@@ -145,8 +142,7 @@ bool lemlib::Chassis::runCoordinatePursuit(const std::vector<PathPoint>& points,
         if (!std::isfinite(left) || !std::isfinite(right)) break;
         const float scale = std::max(1.f, std::max(std::fabs(left), std::fabs(right)) / maxV);
         if (!motionRunning || pros::competition::get_status() != compState) break;
-        drivetrain.leftMotors->move(left / scale);
-        drivetrain.rightMotors->move(right / scale);
+        if (!writeDrive(left / scale, right / scale)) break;
         pros::delay(10);
     }
     stop();
@@ -169,7 +165,7 @@ void lemlib::Chassis::moveToPath(std::vector<PathPoint> points, int timeout, Mov
     }
     points.resize(kept);
     params.headingLock = params.headingLock || heading_lock;
-    dispatchMotion(async, [this, points = std::move(points), timeout, params]() {
+    dispatchMotion(async, timeout, [this, points = std::move(points), timeout, params]() {
         const auto start = pros::millis();
         const auto compState = motionCompState;
         const auto remaining = [&]() {

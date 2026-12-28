@@ -166,13 +166,13 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
         infoSink()->error("Empty or malformed path asset; skipping motion");
         return;
     }
-    dispatchMotion(async, [this, pathPoints = std::move(pathPoints), lookahead, timeout, forwards, heading_lock]() {
+    dispatchMotion(async, timeout, [this, pts = std::move(pathPoints), lookahead, timeout, forwards, heading_lock]() {
         if (heading_lock) {
             const std::uint32_t start = pros::millis();
             MoveToPointParams leg {};
             leg.forwards = forwards;
-            float speed = std::fabs(pathPoints.front().theta);
-            for (const Pose& point : pathPoints) {
+            float speed = std::fabs(pts.front().theta);
+            for (const Pose& point : pts) {
                 const auto elapsed = pros::millis() - start;
                 if (!motionRunning || pros::competition::get_status() != motionCompState ||
                     elapsed >= static_cast<std::uint32_t>(timeout) || !std::isfinite(speed) ||
@@ -195,9 +195,8 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
             return;
         }
         Pose pose = this->getPose(true);
-        Pose lastPose = pose;
         Pose lookaheadPose(0, 0, 0);
-        Pose lastLookahead = pathPoints.at(0);
+        Pose lastLookahead = pts.at(0);
         lastLookahead.theta = 0;
         // Traditional asset pursuit uses its authored velocity profile and
         // geometric curvature directly, not lateral or angular PID feedback.
@@ -210,7 +209,6 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
         float rightInput = 0;
         float prevVel = 0;
         const auto compState = motionCompState;
-        distTraveled = 0;
 
         // loop until the robot is within the end tolerance
         for (int i = 0; i < timeout / 10 && pros::competition::get_status() == compState && this->motionRunning; i++) {
@@ -218,17 +216,13 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
             pose = this->getPose(true);
             if (!forwards) pose.theta -= M_PI;
 
-            // update completion vars
-            distTraveled += pose.distance(lastPose);
-            lastPose = pose;
-
             // find the closest point on the path to the robot
-            closestPoint = findClosest(pose, pathPoints);
+            closestPoint = findClosest(pose, pts);
             // if the robot is at the end of the path, then stop
-            if (pathPoints.at(closestPoint).theta == 0) break;
+            if (pts.at(closestPoint).theta == 0) break;
 
             // find the lookahead point
-            lookaheadPose = lookaheadPoint(lastLookahead, pose, pathPoints, closestPoint, lookahead);
+            lookaheadPose = lookaheadPoint(lastLookahead, pose, pts, closestPoint, lookahead);
             lastLookahead = lookaheadPose; // update last lookahead position
 
             // get the curvature of the arc between the robot and the lookahead point
@@ -236,7 +230,7 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
             curvature = findLookaheadCurvature(pose, curvatureHeading, lookaheadPose);
 
             // get the target velocity of the robot
-            targetVel = pathPoints.at(closestPoint).theta;
+            targetVel = pts.at(closestPoint).theta;
             targetVel = slew(targetVel, prevVel, lateralSettings.slew);
             prevVel = targetVel;
 
@@ -254,11 +248,9 @@ void lemlib::Chassis::follow(const asset& path, float lookahead, int timeout, bo
             if (!motionRunning || pros::competition::get_status() != compState) break;
             // move the drivetrain
             if (forwards) {
-                drivetrain.leftMotors->move(targetLeftVel);
-                drivetrain.rightMotors->move(targetRightVel);
+                if (!writeDrive(targetLeftVel, targetRightVel)) break;
             } else {
-                drivetrain.leftMotors->move(-targetRightVel);
-                drivetrain.rightMotors->move(-targetLeftVel);
+                if (!writeDrive(-targetRightVel, -targetLeftVel)) break;
             }
 
             pros::delay(10);

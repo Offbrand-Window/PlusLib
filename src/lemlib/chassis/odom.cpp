@@ -14,6 +14,7 @@
 
 namespace {
 pros::Mutex odomMutex;
+lemlib::OdomTravel travel;
 lemlib::detail::WallFilter walls;
 } // namespace
 
@@ -22,14 +23,28 @@ bool lemlib::enableWallLocalization(const WallConfig& config) {
     return walls.enable(config);
 }
 
+bool lemlib::setWallSensorMask(std::uint8_t mask) {
+    std::lock_guard guard(odomMutex);
+    if (!walls.stats.enabled || mask > 15) return false;
+    if (walls.stats.activeMask != mask) walls.search.stop();
+    walls.stats.activeMask = mask;
+    return true;
+}
+
 void lemlib::disableWallLocalization() {
     std::lock_guard guard(odomMutex);
+    walls.search.stop();
     walls.stats.enabled = false;
 }
 
 lemlib::WallStats lemlib::getWallStats() {
     std::lock_guard guard(odomMutex);
-    return walls.stats;
+    return walls.snapshot();
+}
+
+lemlib::OdomTravel lemlib::getOdomTravel() {
+    std::lock_guard guard(odomMutex);
+    return travel;
 }
 
 // tracking thread
@@ -41,6 +56,36 @@ lemlib::Drivetrain drive(nullptr, nullptr, 0, 0, 0, 0); // the drivetrain to be 
 lemlib::Pose odomPose(0, 0, 0); // the pose of the robot
 lemlib::Pose odomSpeed(0, 0, 0); // the speed of the robot
 lemlib::Pose odomLocalSpeed(0, 0, 0); // the local speed of the robot
+
+bool lemlib::startRelocalization(float radius) {
+    std::lock_guard guard(odomMutex);
+    if (!walls.stats.enabled || !(radius >= 2 && radius <= 24) || !std::isfinite(odomPose.x) ||
+        !std::isfinite(odomPose.y) || !std::isfinite(odomPose.theta))
+        return false;
+    walls.search.begin(odomPose, radius);
+    return true;
+}
+
+lemlib::Relocalization lemlib::getRelocalization() {
+    std::lock_guard guard(odomMutex);
+    auto result = walls.search.status;
+    result.ready = walls.fresh(pros::millis());
+    return result;
+}
+
+bool lemlib::applyRelocalization() {
+    std::lock_guard guard(odomMutex);
+    if (!walls.fresh(pros::millis())) return false;
+    odomPose.x = walls.search.status.x;
+    odomPose.y = walls.search.status.y;
+    walls.reset();
+    return true;
+}
+
+void lemlib::cancelRelocalization() {
+    std::lock_guard guard(odomMutex);
+    walls.search.stop();
+}
 
 float prevVertical = 0;
 float prevVertical1 = 0;
@@ -188,6 +233,12 @@ void lemlib::update() {
     } else {
         localX = 2 * sin(deltaHeading / 2) * (deltaX / deltaHeading + horizontalOffset);
         localY = 2 * sin(deltaHeading / 2) * (deltaY / deltaHeading + verticalOffset);
+    }
+
+    if (std::isfinite(localX) && std::isfinite(localY) && std::isfinite(deltaHeading)) {
+        travel.inches += std::hypot(localX, localY);
+        travel.forward += localY;
+        travel.turnDeg += radToDeg(deltaHeading);
     }
 
     // save previous pose

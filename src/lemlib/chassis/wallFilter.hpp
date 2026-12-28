@@ -5,6 +5,7 @@
 #include "lemlib/distance.hpp"
 #include "lemlib/pose.hpp"
 #include "pros/distance.h"
+#include "relocalization.hpp"
 
 namespace lemlib::detail {
 // Pose lives in odometry. Its covariance is in field inches and clockwise radians.
@@ -46,34 +47,15 @@ class WallFilter {
             p[2][2] += square(cfg.turnNoiseDeg * rad) * (std::abs(turn) / rad + 0.01);
         }
 
-        bool correct(Pose& pose, const WallSensor& sensor) {
-            const auto mm = pros::c::distance_get(sensor.port);
-            if (mm < cfg.minMm || mm > cfg.maxMm) return false;
-            if (mm > 200 && cfg.minConfidence) {
-                const auto confidence = pros::c::distance_get_confidence(sensor.port);
-                if (confidence < cfg.minConfidence || confidence > 63) return false;
-            }
-
-            const double s = std::sin(double(pose.theta)), c = std::cos(double(pose.theta));
-            const double ox = sensor.forward * s + sensor.right * c;
-            const double oy = sensor.forward * c - sensor.right * s;
-            const double x = pose.x + ox, y = pose.y + oy;
-            if (x <= cfg.minX || x >= cfg.maxX || y <= cfg.minY || y >= cfg.maxY) return false;
-            const double yaw = pose.theta + sensor.yawDeg * rad;
-            const double ux = std::sin(yaw), uy = std::cos(yaw);
-            // With incidence <45 degrees there is only one possible near-normal axis.
-            // Reject if the ray actually hits the adjacent wall first or grazes a corner.
-            const bool alongX = std::abs(ux) > std::abs(uy);
-            const double u = alongX ? ux : uy;
+        bool correct(Pose& pose, const WallSensor& sensor, float range) {
+            if (!(range > 0)) return false;
+            const Beam beam(pose, sensor, cfg);
+            const double ox = beam.ox, oy = beam.oy, ux = beam.ux, uy = beam.uy, u = beam.normal;
+            const bool alongX = beam.alongX;
             if (std::abs(u) < std::cos(cfg.maxAngleDeg * rad)) return false;
-            const double wall = alongX ? (u > 0 ? cfg.maxX : cfg.minX) : (u > 0 ? cfg.maxY : cfg.minY);
-            const double expected = (wall - (alongX ? x : y)) / u;
-            const double hit = alongX ? y + expected * uy : x + expected * ux;
-            if (hit <= (alongX ? cfg.minY : cfg.minX) + cfg.cornerMargin ||
-                hit >= (alongX ? cfg.maxY : cfg.maxX) - cfg.cornerMargin)
-                return false;
-
-            const double residual = mm / 25.4 - expected;
+            const double expected = beam.range(pose.x, pose.y, cfg);
+            if (!(expected > 0)) return false;
+            const double residual = range - expected;
             const double correction = -u * residual;
             if (std::abs(correction) > cfg.maxError) return false;
             if (cfg.mode == WallMode::Reset) {
@@ -110,6 +92,11 @@ class WallFilter {
         }
     public:
         WallStats stats {};
+        Relocalizer search;
+
+        bool fresh(std::uint32_t now) const {
+            return search.status.ready && now - search.status.sampleMs <= std::min<std::uint32_t>(cfg.periodMs, 250);
+        }
 
         bool enable(const WallConfig& config) {
             const auto positive = [](float v) { return std::isfinite(v) && v > 0; };
@@ -138,7 +125,21 @@ class WallFilter {
             return true;
         }
 
+        WallStats snapshot() const {
+            auto value = stats;
+            if (!stats.enabled) value.activeMask = 0;
+            for (unsigned i = 0; i < cfg.sensors.size(); ++i)
+                if (!cfg.sensors[i].port) value.activeMask &= ~(1u << i);
+            if (stats.enabled && cfg.mode == WallMode::ExtendedKalman) {
+                value.sigmaX = std::sqrt(p[0][0]);
+                value.sigmaY = std::sqrt(p[1][1]);
+                value.sigmaHeading = std::sqrt(p[2][2]) / rad;
+            }
+            return value;
+        }
+
         void reset() {
+            search.stop();
             p = {};
             p[0][0] = p[1][1] = square(cfg.initialPositionSigma);
             p[2][2] = square(cfg.initialHeadingSigmaDeg * rad);
@@ -148,15 +149,29 @@ class WallFilter {
         void update(Pose& pose, const Pose& previous, std::uint32_t now) {
             if (!stats.enabled || !std::isfinite(pose.x) || !std::isfinite(pose.y) || !std::isfinite(pose.theta))
                 return;
+            search.checkMotion(pose, previous);
             if (cfg.mode == WallMode::ExtendedKalman)
                 predict(pose.x - previous.x, pose.y - previous.y, pose.theta - previous.theta);
             if (!sampleNow && now - lastSample < cfg.periodMs) return;
             lastSample = now;
             sampleNow = false;
+            std::array<float, 4> ranges {};
             for (unsigned i = 0; i < cfg.sensors.size(); ++i) {
                 const auto& sensor = cfg.sensors[i];
-                if (!sensor.port) continue;
-                if (correct(pose, sensor)) ++stats.accepted[i];
+                if (!sensor.port || !(stats.activeMask & (1u << i))) continue;
+                const auto mm = pros::c::distance_get(sensor.port);
+                if (mm < cfg.minMm || mm > cfg.maxMm) continue;
+                if (mm > 200 && cfg.minConfidence) {
+                    const auto quality = pros::c::distance_get_confidence(sensor.port);
+                    if (quality < cfg.minConfidence || quality > 63) continue;
+                }
+                ranges[i] = mm / 25.4f;
+            }
+            search.measure(pose, cfg, ranges, now);
+            for (unsigned i = 0; i < cfg.sensors.size(); ++i) {
+                const auto& sensor = cfg.sensors[i];
+                if (!sensor.port || !(stats.activeMask & (1u << i))) continue;
+                if (correct(pose, sensor, ranges[i])) ++stats.accepted[i];
                 else ++stats.rejected[i];
             }
         }

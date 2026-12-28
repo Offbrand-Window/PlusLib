@@ -8,22 +8,21 @@
 void lemlib::Chassis::swingToHeading(float theta, DriveSide lockedSide, int timeout, SwingToHeadingParams params,
                                      bool async) {
     params.minSpeed = fabs(params.minSpeed);
-    dispatchMotion(async, [this, theta, lockedSide, timeout, params]() mutable {
+    dispatchMotion(async, timeout, [this, theta, lockedSide, timeout, params]() mutable {
         float targetTheta;
         float deltaTheta;
         float motorPower;
         float prevMotorPower = 0;
-        float startTheta = getPose().theta;
         bool settling = false;
         std::optional<float> prevRawDeltaTheta = std::nullopt;
         std::optional<float> prevDeltaTheta = std::nullopt;
         const std::uint8_t compState = motionCompState;
-        distTraveled = 0;
         Timer timer(timeout);
         angularLargeExit.reset();
         angularSmallExit.reset();
         angularPID.reset();
-        // get original braking mode of that side of the drivetrain so we can set it back to it after this motion ends
+        // get original braking mode of that side of the drivetrain so we can set it back to it after this motion
+        // ends
         pros::MotorBrake brakeMode = (lockedSide == DriveSide::LEFT)
                                          ? this->drivetrain.leftMotors->get_brake_mode_all().at(0)
                                          : this->drivetrain.rightMotors->get_brake_mode_all().at(0);
@@ -38,8 +37,6 @@ void lemlib::Chassis::swingToHeading(float theta, DriveSide lockedSide, int time
             Pose pose = getPose();
             pose.theta = fmod(pose.theta, 360);
 
-            // update completion vars
-            distTraveled = fabs(angleError(pose.theta, startTheta, false));
             targetTheta = theta;
 
             // check if settling
@@ -74,13 +71,9 @@ void lemlib::Chassis::swingToHeading(float theta, DriveSide lockedSide, int time
 
             if (!motionRunning || pros::competition::get_status() != compState) break;
             // move the drivetrain
-            if (lockedSide == DriveSide::LEFT) {
-                drivetrain.rightMotors->move(-motorPower);
-                drivetrain.leftMotors->brake();
-            } else {
-                drivetrain.leftMotors->move(motorPower);
-                drivetrain.rightMotors->brake();
-            }
+            if (!writeDrive(lockedSide == DriveSide::LEFT ? 0 : motorPower,
+                            lockedSide == DriveSide::RIGHT ? 0 : -motorPower, true, lockedSide))
+                break;
 
             // delay to save resources
             pros::delay(10);

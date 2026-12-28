@@ -13,6 +13,7 @@
 #include "pros/rtos.hpp"
 #include "pros/imu.hpp"
 #include "lemlib/asset.hpp"
+#include "lemlib/autonomy.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
 #include "lemlib/pose.hpp"
 #include "lemlib/pid.hpp"
@@ -513,6 +514,15 @@ class Chassis {
          * @endcode
          */
         void waitUntil(float dist);
+        /** True only when the active job actually passed this odometry checkpoint. */
+        bool waitForTravel(float distance);
+        /** Configure while idle. A zero duration restores ordinary behavior. */
+        [[nodiscard]] bool setStallPolicy(StallPolicy policy);
+
+        MotionResult lastMotionResult() const { return lastResult.load(); }
+
+        /** Queue a timed profile. Async returns Running on admission, sync returns its own result. */
+        MotionResult followTrajectory(Trajectory profile, int timeout, RamseteConfig config = {}, bool async = false);
         /**
          * @brief Wait for motions submitted by the time of this call to finish or be cancelled
          *
@@ -1028,7 +1038,10 @@ class Chassis {
         PID angularPID;
     protected:
         // Reserve one FIFO slot. The worker owns its arguments; blocking callers wait on their own slot.
-        void dispatchMotion(bool async, std::function<void()> body);
+        void dispatchMotion(bool async, std::function<void()> body) { dispatchMotion(async, 0, std::move(body)); }
+
+        MotionResult dispatchMotion(bool async, int timeout, std::function<void()> body);
+        bool writeDrive(float left, float right, bool turning = false, std::optional<DriveSide> locked = std::nullopt);
         bool runCoordinatePursuit(const std::vector<PathPoint>& points, int timeout, MoveToPathParams params,
                                   uint8_t compState, std::size_t terminalLegFirst = 0);
         void runPointMotion(float x, float y, int timeout, MoveToPointParams params);
@@ -1038,7 +1051,10 @@ class Chassis {
 
         std::uint8_t motionCompState = 0; // worker-only: competition status at submission
         std::atomic<bool> motionRunning {false};
-        std::atomic<float> distTraveled {-1.0f};
+        MotionResult outcome = MotionResult::Finished;
+        std::optional<TrajectorySample> reference;
+        std::uint32_t lostMs = 0;
+        bool paused = false;
 
         ControllerSettings lateralSettings;
         ControllerSettings angularSettings;
@@ -1055,6 +1071,9 @@ class Chassis {
         struct MotionJob {
                 std::function<void()> body;
                 std::uint8_t compState;
+                int deadline = 0;
+                std::atomic<float> progress {0};
+                MotionResult result = MotionResult::Canceled;
                 std::atomic<bool> started {false}, done {false};
 
                 MotionJob(std::function<void()> f, std::uint8_t state)
@@ -1062,6 +1081,13 @@ class Chassis {
                       compState(state) {}
         };
 
+        std::atomic<MotionResult> lastResult {MotionResult::Idle};
+        StallPolicy stall {};
+        OdomTravel origin {}, anchor {};
+        std::uint32_t motionId = 0, windowStart = 0, pauseStart = 0;
+        unsigned retries = 0;
+        bool watching = false, angularProgress = false;
+        void record(float left, float right, MotionResult result);
         void processMotions();
         std::deque<std::shared_ptr<MotionJob>> pendingMotions;
         std::shared_ptr<MotionJob> activeMotion;

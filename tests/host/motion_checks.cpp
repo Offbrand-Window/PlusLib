@@ -1,5 +1,6 @@
 // Deterministic no-slip differential drive. Test-time only: never links into a V5 project.
 #include "pros_mock.hpp"
+#include "lemlib/distance.hpp"
 #include "lemlib/chassis/chassis.hpp"
 #include "lemlib/chassis/odom.hpp"
 #include "lemlib/util.hpp"
@@ -7,19 +8,21 @@
 #include <bit>
 #include <exception>
 #include <iostream>
+#include <fstream>
+#include <cstdlib>
 #include <thread>
 #include <condition_variable>
 
 namespace sim {
-unsigned now; unsigned char mode;
+unsigned now; unsigned char mode; lemlib::OdomTravel travel;
 struct Frame {double x=0,y=0,h=0,l=0,r=0;}; // compass h in radians
 Frame state; std::vector<Frame> trace; double cap; std::function<void()> event;
 unsigned when; bool stalled=false;
-double lagS=0, gainL=1, gainR=1, velL=0, velR=0;
+double trackWidth=12,lagS=0, gainL=1, gainR=1, velL=0, velR=0;
 void require(bool ok,const char* message){if(!ok) throw std::runtime_error(message);}
 void reset(double x=0,double y=0,double deg=0,double maxPower=127){
  require(jobs.empty(),"previous async task leaked into next case");
- state={x,y,deg*M_PI/180};trace={state};now=0;mode=0;cap=maxPower;event={};stalled=false;lagS=0;gainL=gainR=1;velL=velR=0;
+ travel={};state={x,y,deg*M_PI/180};trace={state};now=0;mode=0;cap=maxPower;event={};stalled=false;trackWidth=12;lagS=0;gainL=gainR=1;velL=velR=0;
 }
 void drive(bool right,double power) {
  require(std::isfinite(power),"nonfinite motor request");
@@ -50,7 +53,8 @@ void tick(unsigned ms){
  if(!stalled){
    const double dt=ms/1000.,ips=52./127.,a=lagS>0 ? 1.-std::exp(-dt/lagS) : 1.;
    velL+=a*(state.l*gainL*ips-velL);velR+=a*(state.r*gainR*ips-velR);
-   const double v=(velL+velR)*.5,omega=(velL-velR)/12.;
+   const double v=(velL+velR)*.5,omega=(velL-velR)/trackWidth;
+   travel.inches+=std::abs(v*dt);travel.forward+=v*dt;travel.turnDeg+=omega*dt*180/M_PI;
    state.x+=v*dt*std::sin(state.h+omega*dt*.5);state.y+=v*dt*std::cos(state.h+omega*dt*.5);state.h+=omega*dt;
  }
  now+=ms;trace.push_back(state);
@@ -70,6 +74,8 @@ void arrived(double x,double y,double deadline,double tol=1.7){require(err(x,y)<
 // Only external odometry/physical sensor hooks are faked. Chassis::getPose, motion
 // dispatch, control code, exit windows and timer are the actual implementations.
 namespace lemlib {
+OdomTravel getOdomTravel(){return sim::travel;}
+WallStats getWallStats(){return {};}
 Pose getPose(bool radians){return {float(sim::state.x),float(sim::state.y),float(radians?sim::state.h:sim::state.h*180/M_PI)};}
 void setPose(Pose p,bool radians){sim::state.x=p.x;sim::state.y=p.y;sim::state.h=radians?p.theta:degToRad(p.theta);}
 void setSensors(OdomSensors, Drivetrain){} void init(){}
@@ -225,6 +231,7 @@ int main(){
    c.moveToPath({{0,9}},2000,{},false);arrived(0,9,2200);
  });
 #include "gain_checks.inc"
+#include "autonomy.inc"
 #endif
  std::cout<<passed<<" passed, "<<failed<<" failed\n";return failed?1:0;
 }

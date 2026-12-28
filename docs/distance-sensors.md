@@ -15,13 +15,13 @@ These notes summarize the English auto-captions of *21510R World Record Robot Ex
 
 The EKF is an additional PlusLib option. The team described repeated resets. They did not give tuning constants, ports or exact mount dimensions. Every number in the examples is illustrative.
 
-## Install the 0.3.0 build
+## Install the 0.4.0 build
 
 Use a backed-up PROS 4.2.1 or 4.2.2 project. Remove LemLib first if installed, since the libraries share symbols. With the compiled ZIP, run these commands in the robot project and rebuild every source file.
 
 ```sh
-pros c fetch "/path/to/PlusLib@0.3.0.zip"
-pros c apply PlusLib@0.3.0
+pros c fetch "/path/to/PlusLib@0.4.0.zip"
+pros c apply PlusLib@0.4.0
 pros make clean
 pros make
 ```
