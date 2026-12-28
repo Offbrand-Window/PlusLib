@@ -43,6 +43,8 @@ struct Task {
  static unsigned notify_take(bool, unsigned){return 0;}
 };
 struct Mutex {
+ void lock(){take();}
+ void unlock(){give();}
 #ifdef PLUSLIB_THREADED_SCHEDULER
  std::mutex m;
  bool take(unsigned = TIMEOUT_MAX) {m.lock();return true;}
@@ -57,7 +59,7 @@ using motor_brake_mode_e = int;
 using MotorBrake = int;
 enum {E_MOTOR_BRAKE_HOLD=2};
 enum class ImuStatus {ready, error};
-class Imu {public: void reset(){} ImuStatus get_status(){return ImuStatus::ready;} bool is_calibrating(){return false;} double get_heading(){return 0;}};
+class Imu {public: double rotation=0; double get_rotation(){return rotation;} void reset(){} ImuStatus get_status(){return ImuStatus::ready;} bool is_calibrating(){return false;} double get_heading(){return 0;}};
 enum {E_CONTROLLER_MASTER};
 namespace c {
 using task_t=void*;
