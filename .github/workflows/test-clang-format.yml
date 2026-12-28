@@ -9,6 +9,7 @@ on:
 
 jobs:
   build:
+    name: clang-format
     runs-on: ubuntu-latest
 
     steps:

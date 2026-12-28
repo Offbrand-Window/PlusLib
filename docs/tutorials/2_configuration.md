@@ -139,6 +139,8 @@ pluslib::Drivetrain drivetrain(&left_motor_group, // left motor group
 
 Odometry is the algorithm that tracks the robots position. It does this through internal motors encoders (IME) and/or tracking wheels and/or V5 Inertial Sensors (IMU). We need to configure these sensors so PlusLib can interact with them
 
+Optional: in the 0.3.0 source build, [distance-sensor wall localization](../distance-sensors.md) can correct drift using wall resets or an extended Kalman filter. No distance sensors or changes to your existing odometry configuration are required unless you enable it.
+
 ### IMU
 
 For the IMU, all we need to do is find the port it is connected to. Enter the devices menu on the brain screen, and see what port the IMU is connected to. See the example below for creating the IMU in code:

@@ -9,6 +9,10 @@
 ```
 
 
+## Optional wall localization
+
+The 0.3.0 source build leaves standard odometry active by default. Use `pluslib::enableWallLocalization(config)` to opt in, `pluslib::disableWallLocalization()` to return to standard odometry from the current pose, and `pluslib::getWallStats()` to see accepted and rejected readings. See [distance-sensor setup and tuning](../distance-sensors.md) for configuration, modes and examples.
+
 ## Pose
 
 A `pluslib::Pose` stores `x`, `y` and `theta`. A chassis pose returned by `getPose()` uses field inches and degrees clockwise from +Y; `getPose(true)` returns its angle in radians. A pose is not a place to store per-waypoint options: for that use [PosePathPoint](chassis.md#pose-paths-and-natural-headings).

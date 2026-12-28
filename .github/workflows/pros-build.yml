@@ -25,6 +25,7 @@ jobs:
       - name: Exercise geometry
         run: c++ -std=c++23 -O2 tests/pursuit_geometry.cpp -o /tmp/pursuit-geometry && /tmp/pursuit-geometry
   build:
+    name: pros-template-build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

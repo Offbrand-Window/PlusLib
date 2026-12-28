@@ -6,7 +6,7 @@ PlusLib is a C++ motion-control library for VEX V5 differential-drive robots usi
 
 ## Distance sensors in the 0.3.0 source build
 
-[Set up wall localization, auto-grab and lift height](docs/distance-sensors.md). Enable an extended Kalman filter or repeated wall resets for a match-loader approach. Standard odometry stays active until you opt in. The public 0.2.1 release below predates these features. For 0.3.0, use the compiled ZIP from this branch or run `pros make template` and install the resulting `PlusLib@0.3.0.zip` using the guide.
+[Set up wall localization, auto-grab and lift height](docs/distance-sensors.md). Enable an extended Kalman filter or repeated wall resets for a match-loader approach. Standard odometry stays active until you opt in. The published 0.2.1 release below predates these features. To try the 0.3.0 source build, run `pros make template` from the repository root and install the resulting `PlusLib@0.3.0.zip` using the guide.
 
 ## Install the compiled PROS template
 
