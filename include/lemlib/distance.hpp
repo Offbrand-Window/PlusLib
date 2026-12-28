@@ -34,13 +34,30 @@ struct WallConfig {
         float turnNoiseDeg = 0.08f; // degrees per sqrt(degree turned)
 };
 
+/** Stationary Monte Carlo position estimate with known heading. Spread is radial RMS in inches. */
+struct Relocalization {
+        bool active = false, ready = false;
+        float x = 0, y = 0, spread = -1;
+        std::uint32_t sampleMs = 0;
+};
+
+[[nodiscard]] bool startRelocalization(float radiusInches = 12);
+Relocalization getRelocalization();
+[[nodiscard]] bool applyRelocalization();
+void cancelRelocalization();
+
 struct WallStats {
         bool enabled = false;
+        std::uint8_t activeMask = 15;
+        // EKF marginal standard deviations in inches, inches, degrees. Negative if unavailable.
+        float sigmaX = -1, sigmaY = -1, sigmaHeading = -1;
         std::array<std::uint32_t, 4> accepted {}, rejected {};
 };
 
 /** Copy settings into shared odometry. Invalid settings return false and leave prior settings intact. */
 [[nodiscard]] bool enableWallLocalization(const WallConfig& config);
+/** Bits 0..3 select configured slots without clearing the filter. Zero suspends corrections. */
+[[nodiscard]] bool setWallSensorMask(std::uint8_t mask);
 /** Stop ranging and continue normal odometry at the current pose. */
 void disableWallLocalization();
 /** Cumulative per-slot counts since the last successful enable. */

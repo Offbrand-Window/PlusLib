@@ -7,17 +7,15 @@
 
 void lemlib::Chassis::turnToPoint(float x, float y, int timeout, TurnToPointParams params, bool async) {
     params.minSpeed = std::abs(params.minSpeed);
-    dispatchMotion(async, [this, x, y, timeout, params]() mutable {
+    dispatchMotion(async, timeout, [this, x, y, timeout, params]() mutable {
         float targetTheta;
         float deltaX, deltaY, deltaTheta;
         float motorPower;
         float prevMotorPower = 0;
-        float startTheta = getPose().theta;
         bool settling = false;
         std::optional<float> prevRawDeltaTheta = std::nullopt;
         std::optional<float> prevDeltaTheta = std::nullopt;
         const std::uint8_t compState = motionCompState;
-        distTraveled = 0;
         Timer timer(timeout);
         angularLargeExit.reset();
         angularSmallExit.reset();
@@ -29,9 +27,6 @@ void lemlib::Chassis::turnToPoint(float x, float y, int timeout, TurnToPointPara
             // update variables
             Pose pose = getPose();
             pose.theta = (params.forwards) ? fmod(pose.theta, 360) : fmod(pose.theta - 180, 360);
-
-            // update completion vars
-            distTraveled = fabs(angleError(pose.theta, startTheta, false));
 
             deltaX = x - pose.x;
             deltaY = y - pose.y;
@@ -69,8 +64,7 @@ void lemlib::Chassis::turnToPoint(float x, float y, int timeout, TurnToPointPara
 
             if (!motionRunning || pros::competition::get_status() != compState) break;
             // move the drivetrain
-            drivetrain.leftMotors->move(motorPower);
-            drivetrain.rightMotors->move(-motorPower);
+            if (!writeDrive(motorPower, -motorPower, true)) break;
 
             pros::delay(10);
         }

@@ -56,4 +56,5 @@ self
 ./pluslib-motions
 ./gain-scheduling
 ./distance-sensors
+./advanced-autonomy
 ```

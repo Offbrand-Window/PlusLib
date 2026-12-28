@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlusLib · Drive replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1117;color:#eef6f9;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1060px;margin:auto;padding:clamp(12px,3vw,32px)}header,.row,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{margin-bottom:24px}h1{font-size:23px;letter-spacing:-.6px;margin:0}h2{font-size:13px;color:#a6b7c6;margin:0;font-weight:500}.brand{color:#5aebc5}button,select,.open{background:#1c2836;color:inherit;border:1px solid #344558;font:inherit;border-radius:8px;padding:9px 14px;cursor:pointer}button:hover,.open:hover{background:#263849}button:disabled{opacity:.4;cursor:default}#play{color:#03281d;background:#64eac3;min-width:82px;font-weight:600}.layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(245px,1fr);gap:18px}section,aside{background:#121b25;border:1px solid #273545;border-radius:14px;padding:17px;min-width:0}canvas{display:block;width:100%;height:clamp(320px,47vw,515px)}#commands{height:130px;margin-top:14px}aside{display:flex;flex-direction:column;justify-content:space-between;gap:16px}small,.sub,footer{color:#a7bbce;font-size:13px}.legend{font-size:13px;color:#a7bbce;display:flex;gap:15px;flex-wrap:wrap}.legend b{font-weight:600;color:#64eac3}.legend span{color:#ffbc70}#position{font-size:clamp(21px,3vw,30px);font-weight:500;letter-spacing:-1px}#outcome{color:#64eac3;font-weight:600}dl{margin:0}dl div{display:flex;justify-content:space-between;padding:9px 0;gap:8px;border-bottom:1px solid #253342}dt{color:#a7bbce}dd{margin:0}nav{margin:16px 0}input[type=range]{flex:1;min-width:80px;accent-color:#64eac3}#clock{font:14px monospace}#notice{padding-bottom:12px;overflow-wrap:anywhere}#file{display:none}footer{margin-top:12px}button[aria-pressed=true]{border-color:#65efc7;color:#65efc7}
+@media(max-width:720px){.layout{grid-template-columns:1fr}aside{gap:10px}section,aside{padding:12px}canvas{height:320px}nav{display:grid;grid-template-columns:auto 1fr auto}nav input{grid-row:1;grid-column:1/4}header{gap:14px}button,select,.open{padding:9px 10px}}
+</style>
+<main>
+<header><div><h1><span class="brand">PlusLib</span> / Drive replay</h1><div class="sub">3796B &nbsp;·&nbsp; V5 autonomous telemetry</div></div>
+<div class="row"><button id="open">Open CSV</button><input type="file" id="file" accept=".csv,.txt,.log"><button id="live" aria-pressed="false">Live</button><select id="motion" aria-label="Motion"></select></div></header>
+<div id="notice" class="sub" role="status">Open a recorded PlusLib CSV or start a live feed with tools/telemetry.py.</div>
+<div class="layout">
+<section>
+<div class="row"><h2>Field position · inches</h2><div class="legend"><b>━ Estimated</b><span>┅ Reference</span></div></div>
+<canvas id="field" aria-label="Robot pose and trajectory reference"></canvas>
+<nav><button id="play" disabled>Play</button><input id="time" type="range" value="0" min="0" max="0" disabled aria-label="Time sample"><span id="clock">0.00 s</span><select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></nav>
+</section>
+<aside>
+<div><div class="row"><h2>Estimated X, Y</h2><span id="outcome">Idle</span></div><div id="position">—</div></div>
+<dl>
+<div><dt>Heading</dt><dd id="heading">—</dd></div>
+<div><dt>Tracking error</dt><dd id="error">—</dd></div>
+<div><dt>EKF σ · X, Y</dt><dd id="sigma">—</dd></div>
+<div><dt>EKF σ · heading</dt><dd id="sigmaH">—</dd></div>
+<div><dt>Wall sensor slots</dt><dd id="mask">—</dd></div>
+<div><dt>Stall retries</dt><dd id="retry">—</dd></div>
+</dl>
+<div><h2>Motor commands · ±127</h2><canvas id="commands" aria-label="Left and right wheel commands over time"></canvas>
+<div class="legend"><b id="left">Left</b><span id="right">Right</span></div></div>
+</aside></div>
+<footer><span>Clockwise heading from +Y · Robot icon is schematic</span><span id="samples"></span></footer>
+</main>
+<script type="text/plain" id="sample"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),field=el('field'),motors=el('commands'),slider=el('time'),choice=el('motion');
+const states=['Idle','Running','Finished','Reached','Timed out','Stalled','Canceled','Mode change','Invalid','Missed pose'];
+const green='#64eac3',amber='#ffbc70',muted='#9fb4c6';
+let groups=new Map(),rows=[],idx=0,live=false,playing=false,token=0,base=0,started=0;
+function load(text,name,stream=false){
+ const next=new Map();
+ for(const line of text.split(/\r?\n/)){
+   const values=line.replace(/\x1b\[[0-9;]*[A-Za-z]/g,'').trim().split(',');
+   if(values.length!==18||values.some(x=>!x.trim()))continue;
+   const f=values.map(Number);
+   if(!f.every((v,i)=>Number.isFinite(v)||(i>=9&&i<=11&&/^[-+]?nan$/i.test(values[i])))||!Number.isInteger(f[1])||!states[f[15]]||Math.abs(f[7])>127||Math.abs(f[8])>127||Math.max(Math.abs(f[2]),Math.abs(f[3]))>100000)continue;
+   const key=String(f[1]);if(!next.has(key))next.set(key,[]);
+   const r=next.get(key);f.t=r.length?r.at(-1).t+((f[0]-r.at(-1)[0])>>>0):0;r.push(f);
+ }
+ if(!next.size){el('notice').textContent=stream?'Waiting for PlusLib telemetry…':'No PlusLib 0.4 frames found. Check the CSV columns.';return}
+ groups=next;
+ if(!stream||[...groups.keys()].join()!==[...choice.options].map(o=>o.value).join()){
+   choice.replaceChildren(...[...groups.keys()].map(k=>new Option('Motion '+k,k)));
+ }
+ if(stream)choice.selectedIndex=choice.options.length-1;
+ el('notice').textContent=name;
+ selectRun(stream);
+}
+function selectRun(tail=false){
+ rows=groups.get(choice.value)||[];idx=tail?rows.length-1:0;
+ slider.disabled=el('play').disabled=!rows.length;slider.max=Math.max(0,rows.length-1);
+ if(rows.length)draw();
+}
+function prepare(canvas){
+ const dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=w*dpr;canvas.height=h*dpr}
+ const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return [c,w,h];
+}
+function path(c,pts,color,thick=1,dash=[]){
+ c.beginPath();c.strokeStyle=color;c.lineWidth=thick;c.lineJoin='round';c.setLineDash(dash);
+ pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.setLineDash([]);
+}
+function draw(){
+ if(!rows.length)return;
+ const f=rows[idx],end=rows.at(-1).t,duration=end||1;
+ slider.value=idx;
+ el('clock').textContent=(f.t/1000).toFixed(2)+' / '+(end/1000).toFixed(2)+' s';
+ el('play').textContent=playing?'Pause':idx===rows.length-1?'Replay':'Play';
+ el('position').textContent=f[2].toFixed(2)+', '+f[3].toFixed(2)+' in';
+ el('heading').textContent=f[4].toFixed(1)+'°';
+ el('outcome').textContent=states[f[15]];
+ el('outcome').style.color=f[15]>=4?amber:green;
+ el('error').textContent=Number.isFinite(f[9])?Math.hypot(f[9]-f[2],f[10]-f[3]).toFixed(2)+' in':'—';
+ el('sigma').textContent=f[12]>=0?f[12].toFixed(2)+', '+f[13].toFixed(2)+' in':'—';
+ el('sigmaH').textContent=f[14]>=0?f[14].toFixed(2)+'°':'—';
+ el('mask').textContent=[0,1,2,3].filter(n=>f[17]&(1<<n)).join(', ')||'Off';
+ el('retry').textContent=f[16];el('samples').textContent=rows.length+' samples';
+ el('left').textContent='━ Left  '+f[7].toFixed(1);el('right').textContent='┅ Right  '+f[8].toFixed(1);
+ const [c,w,h]=prepare(field),route=rows.filter(r=>Number.isFinite(r[9])&&Number.isFinite(r[10]));
+ let x0=f[2],x1=x0,y0=f[3],y1=y0;
+ for(const row of rows)for(const n of [2,9])if(Number.isFinite(row[n])&&Number.isFinite(row[n+1])){
+   x0=Math.min(x0,row[n]);x1=Math.max(x1,row[n]);y0=Math.min(y0,row[n+1]);y1=Math.max(y1,row[n+1]);
+ }
+ const scale=Math.min((w-90)/Math.max(18,x1-x0),(h-82)/Math.max(18,y1-y0)),X=x=>w/2+10+scale*(x-(x1+x0)/2),Y=y=>h/2-6-scale*(y-(y1+y0)/2);
+ if(!(scale>0))return;
+ const tick=Math.pow(2,Math.ceil(Math.log2(53/scale)));
+ c.fillStyle=muted;c.font='11px system-ui';
+ for(let i=0;i<Math.ceil(w/53)+1;i++){
+  const x=(Math.floor(((x0+x1)/2-w/(2*scale))/tick)+i)*tick;
+  if(X(x)<34||X(x)>w-12)continue;
+  path(c,[[X(x),16],[X(x),h-24]],'#273747');c.textAlign='center';c.fillText(x,X(x),h-6)
+ }
+ for(let i=0;i<Math.ceil(h/53)+1;i++){
+  const y=(Math.floor(((y0+y1)/2-h/(2*scale))/tick)+i)*tick;
+  if(Y(y)<14||Y(y)>h-24)continue;
+  path(c,[[32,Y(y)],[w-5,Y(y)]],'#273747');c.textAlign='right';c.fillText(y,26,Y(y)+4)
+ }
+ const coords=rows.map(r=>[X(r[2]),Y(r[3])]);
+ path(c,coords,'#28504e',5);
+ path(c,route.map(r=>[X(r[9]),Y(r[10])]),amber,2,[5,5]);
+ path(c,coords.slice(0,idx+1),green,2.8);
+ if(route.length){const dest=route.at(-1);c.beginPath();c.arc(X(dest[9]),Y(dest[10]),8,0,2*Math.PI);c.strokeStyle=amber;c.lineWidth=2;c.stroke()}
+ c.save();c.translate(X(f[2]),Y(f[3]));c.rotate(f[4]*Math.PI/180);
+ c.fillStyle='#152635';c.fillRect(-13,-16,26,32);c.strokeStyle=green;c.lineWidth=2;c.strokeRect(-13,-16,26,32);
+ c.fillStyle='#a1b6c8';for(const x of [-17,13])for(const y of [-13,4])c.fillRect(x,y,4,9);
+ path(c,[[-7,-2],[0,-10],[7,-2]],green,3);path(c,[[0,-10],[0,10]],green,3);c.restore();
+ const [m,mw,mh]=prepare(motors),T=r=>r.t/duration*(mw-2)+1;
+ for(const y of [5,mh/2,mh-5])path(m,[[0,y],[mw,y]],'#304251');
+ for(const n of [7,8])path(m,rows.map(r=>[T(r),mh/2-r[n]*(mh-10)/254]),n===7?green:amber,2,n===7?[]:[4,3]);
+ path(m,[[T(f),0],[T(f),mh]],'#f2faff',1.5);
+}
+function stop(){
+ if(live)el('notice').textContent='Replay · captured from live feed';
+ playing=false;live=false;el('live').setAttribute('aria-pressed','false');token++}
+function play(){
+ const id=++token;playing=true;base=rows[idx].t;started=performance.now();
+ function render(now){
+  if(id!==token)return;
+  const t=base+(now-started)*Number(el('speed').value);
+  while(idx+1<rows.length&&rows[idx+1].t<=t)idx++;
+  if(idx===rows.length-1)playing=false;draw();if(playing)requestAnimationFrame(render);
+ }
+ requestAnimationFrame(render);
+}
+el('play').onclick=()=>{const pause=playing;stop();if(pause)return draw();if(idx===rows.length-1)idx=0;play()};
+slider.oninput=()=>{stop();idx=+slider.value;draw()};
+choice.onchange=()=>{stop();selectRun()};
+el('speed').onchange=()=>{if(playing)play()};
+el('open').onclick=()=>el('file').click();
+el('file').onchange=async e=>{stop();const file=e.target.files[0];if(file)load(await file.text(),file.name);e.target.value=''};
+el('live').onclick=async()=>{
+ const wasLive=live;stop();draw();if(wasLive){el('notice').textContent='Stream paused';return}
+ if(location.protocol==='file:'){el('notice').textContent='For live mode, run python3 tools/telemetry.py run.csv and open the local viewer URL.';return}
+ live=true;const id=token;el('live').setAttribute('aria-pressed','true');
+ while(id===token){
+  try{const r=await fetch('/run.csv',{cache:'no-store'});if(!r.ok)throw Error();const text=await r.text();if(id===token)load(text,'Live · latest motion',true)}
+  catch{if(id===token){stop();el('notice').textContent='Stream unavailable. Check the local telemetry server.'}return}
+  await new Promise(resolve=>setTimeout(resolve,300));
+ }
+};
+new ResizeObserver(draw).observe(field);
+if(el('sample').textContent.trim())load(el('sample').textContent,'Simulation · RAMSETE corner · 30 ms response lag');
+</script>
+</html>

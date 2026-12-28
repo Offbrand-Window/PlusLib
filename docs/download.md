@@ -2,7 +2,7 @@
 
 **Migrating from LemLib?** Back up your project, record the installed LemLib template version, and remove it with `pros c remove LemLib`. Do not install both templates in the same project: they share headers and native symbols.
 
-For the 0.3.0 source build with wall localization, follow the [distance-sensor setup](./distance-sensors.md).
+For the 0.4.0 source build, see [advanced autonomy and replay](./advanced-autonomy.md) and [distance-sensor setup](./distance-sensors.md).
 
 For the published 0.2.1 release, download the [compiled PlusLib template](https://github.com/Offbrand-Window/PlusLib/releases/download/v0.2.1/PlusLib%400.2.1.zip), not the GitHub source archive. In a V5 PROS 4.2.1 or 4.2.2 project, open the PROS integrated terminal and run:
 
