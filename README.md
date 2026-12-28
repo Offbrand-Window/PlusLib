@@ -4,6 +4,10 @@
 
 PlusLib is a C++ motion-control library for VEX V5 differential-drive robots using PROS. Follow a list of field coordinates, approach a waypoint at a chosen heading, or drive a signed distance in inches. Tune with fixed PID gains or schedule different gains for different distances and turns.
 
+## Distance sensors in the 0.3.0 source build
+
+[Set up wall localization, auto-grab and lift height](docs/distance-sensors.md). Enable an extended Kalman filter or repeated wall resets for a match-loader approach. Standard odometry stays active until you opt in. The public 0.2.1 release below predates these features. For 0.3.0, use the compiled ZIP from this branch or run `pros make template` and install the resulting `PlusLib@0.3.0.zip` using the guide.
+
 ## Install the compiled PROS template
 
 1. Start with a V5 PROS 4.2.1 or 4.2.2 project. If migrating an existing robot project, back it up or create a branch. Do **not** install LemLib and PlusLib together: they share headers and native symbols. If LemLib is installed, record its version, then run `pros c remove LemLib` in the backed-up project before applying PlusLib.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lemlib/distance.hpp" // IWYU pragma: keep
 #include "lemlib/pid.hpp" // IWYU pragma: keep
 #include "lemlib/pose.hpp" // IWYU pragma: keep
 #include "lemlib/util.hpp" // IWYU pragma: keep

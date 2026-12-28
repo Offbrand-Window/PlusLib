@@ -55,4 +55,5 @@ self
 
 ./pluslib-motions
 ./gain-scheduling
+./distance-sensors
 ```

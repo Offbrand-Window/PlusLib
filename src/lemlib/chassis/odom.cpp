@@ -4,11 +4,33 @@
 // http://thepilons.ca/wp-content/uploads/2018/10/Tracking.pdf
 
 #include <math.h>
+#include <mutex>
+#include "wallFilter.hpp"
 #include "pros/rtos.hpp"
 #include "lemlib/util.hpp"
 #include "lemlib/chassis/odom.hpp"
 #include "lemlib/chassis/chassis.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
+
+namespace {
+pros::Mutex odomMutex;
+lemlib::detail::WallFilter walls;
+} // namespace
+
+bool lemlib::enableWallLocalization(const WallConfig& config) {
+    std::lock_guard guard(odomMutex);
+    return walls.enable(config);
+}
+
+void lemlib::disableWallLocalization() {
+    std::lock_guard guard(odomMutex);
+    walls.stats.enabled = false;
+}
+
+lemlib::WallStats lemlib::getWallStats() {
+    std::lock_guard guard(odomMutex);
+    return walls.stats;
+}
 
 // tracking thread
 pros::Task* trackingTask = nullptr;
@@ -29,26 +51,33 @@ float prevHorizontal2 = 0;
 float prevImu = 0;
 
 void lemlib::setSensors(lemlib::OdomSensors sensors, lemlib::Drivetrain drivetrain) {
+    std::lock_guard guard(odomMutex);
+    walls.reset();
     odomSensors = sensors;
     drive = drivetrain;
 }
 
 lemlib::Pose lemlib::getPose(bool radians) {
+    std::lock_guard guard(odomMutex);
     if (radians) return odomPose;
     else return lemlib::Pose(odomPose.x, odomPose.y, radToDeg(odomPose.theta));
 }
 
 void lemlib::setPose(lemlib::Pose pose, bool radians) {
+    std::lock_guard guard(odomMutex);
+    walls.reset();
     if (radians) odomPose = pose;
     else odomPose = lemlib::Pose(pose.x, pose.y, degToRad(pose.theta));
 }
 
 lemlib::Pose lemlib::getSpeed(bool radians) {
+    std::lock_guard guard(odomMutex);
     if (radians) return odomSpeed;
     else return lemlib::Pose(odomSpeed.x, odomSpeed.y, radToDeg(odomSpeed.theta));
 }
 
 lemlib::Pose lemlib::getLocalSpeed(bool radians) {
+    std::lock_guard guard(odomMutex);
     if (radians) return odomLocalSpeed;
     else return lemlib::Pose(odomLocalSpeed.x, odomLocalSpeed.y, radToDeg(odomLocalSpeed.theta));
 }
@@ -73,7 +102,7 @@ lemlib::Pose lemlib::estimatePose(float time, bool radians) {
 }
 
 void lemlib::update() {
-    // TODO: add particle filter
+    std::lock_guard guard(odomMutex);
     // get the current sensor values
     float vertical1Raw = 0;
     float vertical2Raw = 0;
@@ -180,6 +209,9 @@ void lemlib::update() {
     odomLocalSpeed.x = ema(localX / 0.01, odomLocalSpeed.x, 0.95);
     odomLocalSpeed.y = ema(localY / 0.01, odomLocalSpeed.y, 0.95);
     odomLocalSpeed.theta = ema(deltaHeading / 0.01, odomLocalSpeed.theta, 0.95);
+
+    // Position corrections are not physical velocity. Apply them after both speed estimates.
+    if (walls.stats.enabled) walls.update(odomPose, prevPose, pros::millis());
 }
 
 void lemlib::init() {
